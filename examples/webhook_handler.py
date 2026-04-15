@@ -1,12 +1,12 @@
-"""Example: Handle MaliPoPay webhooks with Flask."""
+"""Example: Handle Malipopay webhooks with Flask."""
 
 from flask import Flask, request, jsonify
 
-from malipopay import MaliPoPay, MaliPoPayError
+from malipopay import Malipopay, MalipopayError
 
 app = Flask(__name__)
 
-client = MaliPoPay(
+client = Malipopay(
     "your-api-key",
     webhook_secret="whsec_your_secret",
 )
@@ -19,7 +19,7 @@ def handle_webhook():
             payload=request.get_data(as_text=True),
             signature=request.headers.get("x-malipopay-signature", ""),
         )
-    except MaliPoPayError as e:
+    except MalipopayError as e:
         print(f"Webhook error: {e.message}")
         return jsonify({"error": str(e)}), 400
 

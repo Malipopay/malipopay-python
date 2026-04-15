@@ -6,9 +6,9 @@ Customers represent the people or businesses you transact with. Creating a custo
 
 ```python
 import os
-from malipopay import MaliPoPay
+from malipopay import Malipopay
 
-client = MaliPoPay(os.environ["MALIPOPAY_API_KEY"])
+client = Malipopay(os.environ["MALIPOPAY_API_KEY"])
 
 customer = client.customers.create({
     "firstname": "Amina",
@@ -94,7 +94,7 @@ customer = client.customers.get("64a1b2c3d4e5f6a7b8c9d0e1")
 
 ### By Customer Number
 
-Each customer is assigned an auto-generated customer number by MaliPoPay:
+Each customer is assigned an auto-generated customer number by Malipopay:
 
 ```python
 customer = client.customers.get_by_number("CUST-00042")
@@ -193,14 +193,14 @@ def get_or_create_customer(client, data):
 
 ## Async Examples
 
-All customer methods are available on `AsyncMaliPoPay`:
+All customer methods are available on `AsyncMalipopay`:
 
 ```python
 import asyncio
-from malipopay import AsyncMaliPoPay
+from malipopay import AsyncMalipopay
 
 async def main():
-    async with AsyncMaliPoPay(os.environ["MALIPOPAY_API_KEY"]) as client:
+    async with AsyncMalipopay(os.environ["MALIPOPAY_API_KEY"]) as client:
         customer = await client.customers.create({
             "firstname": "Baraka",
             "lastname": "Mwinyi",

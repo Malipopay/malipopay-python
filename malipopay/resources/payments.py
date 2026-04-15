@@ -1,4 +1,4 @@
-"""Payments resource for MaliPoPay API."""
+"""Payments resource for Malipopay API."""
 
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ class Payments:
         return self._http.get(f"/api/v1/payment/retry/{quote(reference, safe='')}")
 
     def create_link(self, params: Dict[str, Any]) -> Any:
-        return self._http.post("/api/v1/pay", params)
+        return self._http.post("/api/v1/payment/link", params)
 
     def create_link_v2(self, params: Dict[str, Any]) -> Any:
         return self._http.put("/api/v1/payment", params)
@@ -98,7 +98,7 @@ class AsyncPayments:
         return await self._http.get(f"/api/v1/payment/retry/{quote(reference, safe='')}")
 
     async def create_link(self, params: Dict[str, Any]) -> Any:
-        return await self._http.post("/api/v1/pay", params)
+        return await self._http.post("/api/v1/payment/link", params)
 
     async def create_link_v2(self, params: Dict[str, Any]) -> Any:
         return await self._http.put("/api/v1/payment", params)

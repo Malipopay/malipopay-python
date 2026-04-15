@@ -1,4 +1,4 @@
-"""Webhook signature verification for MaliPoPay."""
+"""Webhook signature verification for Malipopay."""
 
 from __future__ import annotations
 
@@ -7,11 +7,11 @@ import hmac
 import json
 from typing import Any, Dict, Optional, Union
 
-from .errors import MaliPoPayError
+from .errors import MalipopayError
 
 
 class Webhooks:
-    """Verify and parse incoming MaliPoPay webhook events."""
+    """Verify and parse incoming Malipopay webhook events."""
 
     def __init__(self, secret: Optional[str] = None) -> None:
         self._secret = secret
@@ -33,12 +33,12 @@ class Webhooks:
             ``True`` if the signature is valid, ``False`` otherwise.
 
         Raises:
-            MaliPoPayError: If no webhook secret is available.
+            MalipopayError: If no webhook secret is available.
         """
         key = secret or self._secret
         if not key:
-            raise MaliPoPayError(
-                "Webhook secret is required. Pass it to the MaliPoPay constructor or to this method."
+            raise MalipopayError(
+                "Webhook secret is required. Pass it to the Malipopay constructor or to this method."
             )
 
         if isinstance(payload, bytes):
@@ -77,17 +77,17 @@ class Webhooks:
             ``timestamp``, and optionally ``reference`` keys.
 
         Raises:
-            MaliPoPayError: If verification fails or the payload is not valid JSON.
+            MalipopayError: If verification fails or the payload is not valid JSON.
         """
         if not self.verify(payload, signature, secret):
-            raise MaliPoPayError("Webhook signature verification failed")
+            raise MalipopayError("Webhook signature verification failed")
 
         body = payload if isinstance(payload, str) else payload.decode("utf-8")
 
         try:
             return json.loads(body)  # type: ignore[no-any-return]
         except (json.JSONDecodeError, ValueError):
-            raise MaliPoPayError("Invalid webhook payload: not valid JSON")
+            raise MalipopayError("Invalid webhook payload: not valid JSON")
 
     @staticmethod
     def sign(payload: str, secret: str) -> str:

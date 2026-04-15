@@ -6,9 +6,9 @@ Invoices let you bill customers for goods and services, track payment status, an
 
 ```python
 import os
-from malipopay import MaliPoPay
+from malipopay import Malipopay
 
-client = MaliPoPay(os.environ["MALIPOPAY_API_KEY"])
+client = Malipopay(os.environ["MALIPOPAY_API_KEY"])
 
 invoice = client.invoices.create({
     "customer": "64a1b2c3d4e5f6a7b8c9d0e1",  # Customer ID
@@ -47,7 +47,7 @@ Each item requires:
 | `unitPrice`   | `int`  | Price per unit in the invoice currency         |
 | `amount`      | `int`  | (Optional) Pre-calculated total for this item |
 
-If you omit `amount`, MaliPoPay calculates it as `quantity * unitPrice`.
+If you omit `amount`, Malipopay calculates it as `quantity * unitPrice`.
 
 ### Tax Calculation
 
@@ -103,7 +103,7 @@ After approval, the invoice becomes active and counts toward your outstanding re
 
 ## Recording Payments Against Invoices
 
-When you receive payment (via MaliPoPay collection, bank transfer, cash, etc.), record it against the invoice:
+When you receive payment (via Malipopay collection, bank transfer, cash, etc.), record it against the invoice:
 
 ```python
 client.invoices.record_payment({
@@ -169,9 +169,9 @@ A full example from customer creation to payment recording:
 
 ```python
 import os
-from malipopay import MaliPoPay
+from malipopay import Malipopay
 
-client = MaliPoPay(os.environ["MALIPOPAY_API_KEY"])
+client = Malipopay(os.environ["MALIPOPAY_API_KEY"])
 
 # 1. Create or find the customer
 customer = client.customers.create({
@@ -219,10 +219,10 @@ client.invoices.record_payment({
 
 ```python
 import asyncio
-from malipopay import AsyncMaliPoPay
+from malipopay import AsyncMalipopay
 
 async def main():
-    async with AsyncMaliPoPay(os.environ["MALIPOPAY_API_KEY"]) as client:
+    async with AsyncMalipopay(os.environ["MALIPOPAY_API_KEY"]) as client:
         invoice = await client.invoices.create({
             "customer": "64a1b2c3d4e5f6a7b8c9d0e1",
             "items": [

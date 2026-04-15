@@ -1,4 +1,4 @@
-"""HTTP client for MaliPoPay API with sync and async support."""
+"""HTTP client for Malipopay API with sync and async support."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from .errors import (
     ApiError,
     AuthenticationError,
     ConnectionError,
-    MaliPoPayError,
+    MalipopayError,
     NotFoundError,
     PermissionError,
     RateLimitError,
@@ -38,7 +38,7 @@ def _build_url(base_url: str, path: str, params: Optional[Dict[str, Any]] = None
     return url
 
 
-def _map_error(status_code: int, body: Dict[str, Any], headers: httpx.Headers) -> MaliPoPayError:
+def _map_error(status_code: int, body: Dict[str, Any], headers: httpx.Headers) -> MalipopayError:
     message = body.get("message", "") or f"HTTP {status_code}"
 
     if status_code == 401:

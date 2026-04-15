@@ -4,8 +4,8 @@ When you initiate a mobile money collection, the payment does not complete immed
 
 ## How It Works
 
-1. You register a webhook URL in your MaliPoPay dashboard.
-2. When an event occurs (payment completed, invoice paid, etc.), MaliPoPay sends an HTTP POST to your URL with a JSON payload.
+1. You register a webhook URL in your Malipopay dashboard.
+2. When an event occurs (payment completed, invoice paid, etc.), Malipopay sends an HTTP POST to your URL with a JSON payload.
 3. Your server verifies the signature, processes the event, and responds with a `200` status.
 
 ## Setting Up Your Webhook URL
@@ -23,18 +23,18 @@ Every webhook request includes an `x-malipopay-signature` header containing an H
 The SDK provides two verification methods:
 
 - `webhooks.verify(payload, signature)` -- returns `True` or `False`
-- `webhooks.construct_event(payload, signature)` -- verifies and parses in one step, raises `MaliPoPayError` on failure
+- `webhooks.construct_event(payload, signature)` -- verifies and parses in one step, raises `MalipopayError` on failure
 
 ## Flask Example
 
 ```python
 import os
 from flask import Flask, request, jsonify
-from malipopay import MaliPoPay, MaliPoPayError
+from malipopay import Malipopay, MalipopayError
 
 app = Flask(__name__)
 
-client = MaliPoPay(
+client = Malipopay(
     os.environ["MALIPOPAY_API_KEY"],
     webhook_secret=os.environ["MALIPOPAY_WEBHOOK_SECRET"],
 )
@@ -49,7 +49,7 @@ def handle_webhook():
     # 2. Verify and parse
     try:
         event = client.webhooks.construct_event(payload, signature)
-    except MaliPoPayError as e:
+    except MalipopayError as e:
         print(f"Webhook verification failed: {e}")
         return jsonify({"error": "Invalid signature"}), 400
 
@@ -107,9 +107,9 @@ from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from malipopay import MaliPoPay, MaliPoPayError
+from malipopay import Malipopay, MalipopayError
 
-client = MaliPoPay(
+client = Malipopay(
     os.environ["MALIPOPAY_API_KEY"],
     webhook_secret=os.environ["MALIPOPAY_WEBHOOK_SECRET"],
 )
@@ -125,7 +125,7 @@ def malipopay_webhook(request):
     # 2. Verify and parse
     try:
         event = client.webhooks.construct_event(payload, signature)
-    except MaliPoPayError as e:
+    except MalipopayError as e:
         return JsonResponse({"error": "Invalid signature"}, status=400)
 
     # 3. Process the event
@@ -162,11 +162,11 @@ urlpatterns = [
 ```python
 import os
 from fastapi import FastAPI, Request, HTTPException
-from malipopay import MaliPoPay, MaliPoPayError
+from malipopay import Malipopay, MalipopayError
 
 app = FastAPI()
 
-client = MaliPoPay(
+client = Malipopay(
     os.environ["MALIPOPAY_API_KEY"],
     webhook_secret=os.environ["MALIPOPAY_WEBHOOK_SECRET"],
 )
@@ -179,7 +179,7 @@ async def handle_webhook(request: Request):
 
     try:
         event = client.webhooks.construct_event(payload, signature)
-    except MaliPoPayError:
+    except MalipopayError:
         raise HTTPException(status_code=400, detail="Invalid signature")
 
     # Process the event
@@ -224,11 +224,11 @@ async def handle_webhook(request: Request):
 
 ### Respond 200 Immediately
 
-MaliPoPay expects a `200` response within 15 seconds. If your endpoint does not respond in time, the delivery is considered failed and will be retried. Do your heavy processing **after** sending the response.
+Malipopay expects a `200` response within 15 seconds. If your endpoint does not respond in time, the delivery is considered failed and will be retried. Do your heavy processing **after** sending the response.
 
 ### Idempotency
 
-MaliPoPay may deliver the same event more than once (due to retries or network issues). Use the `reference` field as an idempotency key:
+Malipopay may deliver the same event more than once (due to retries or network issues). Use the `reference` field as an idempotency key:
 
 ```python
 def handle_payment_completed(reference, data):
@@ -256,10 +256,10 @@ New event types may be added in the future. Always include an `else` branch that
    ```bash
    ngrok http 3000
    ```
-3. Copy the ngrok URL into your MaliPoPay dashboard webhook settings.
+3. Copy the ngrok URL into your Malipopay dashboard webhook settings.
 4. Initiate a test collection in UAT:
    ```python
-   client = MaliPoPay(os.environ["MALIPOPAY_API_KEY"], environment="uat")
+   client = Malipopay(os.environ["MALIPOPAY_API_KEY"], environment="uat")
    client.payments.collect({
        "description": "Webhook test",
        "amount": 1000,

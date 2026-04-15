@@ -1,6 +1,6 @@
 # Payments
 
-Payments are the core of MaliPoPay. The SDK supports three payment flows: **Collection** (receiving money), **Disbursement** (sending money out), and **Payment Links** (shareable payment pages). All amounts are in whole shillings -- for TZS, `15000` means TZS 15,000.
+Payments are the core of Malipopay. The SDK supports three payment flows: **Collection** (receiving money), **Disbursement** (sending money out), and **Payment Links** (shareable payment pages). All amounts are in whole shillings -- for TZS, `15000` means TZS 15,000.
 
 ## Payment Types at a Glance
 
@@ -13,7 +13,7 @@ Payments are the core of MaliPoPay. The SDK supports three payment flows: **Coll
 
 ## Mobile Money Collection
 
-When you collect via mobile money, MaliPoPay sends a USSD push to the customer's phone. The customer confirms the payment on their handset (entering their PIN), and the funds settle into your MaliPoPay account.
+When you collect via mobile money, Malipopay sends a USSD push to the customer's phone. The customer confirms the payment on their handset (entering their PIN), and the funds settle into your Malipopay account.
 
 ### Supported Providers
 
@@ -32,9 +32,9 @@ The SDK automatically routes to the correct provider based on the phone number p
 
 ```python
 import os
-from malipopay import MaliPoPay
+from malipopay import Malipopay
 
-client = MaliPoPay(os.environ["MALIPOPAY_API_KEY"])
+client = Malipopay(os.environ["MALIPOPAY_API_KEY"])
 
 payment = client.payments.collect({
     "description": "Order #5678 - 2x Kilimanjaro T-Shirts",
@@ -63,7 +63,7 @@ payment = client.payments.collect({
 
 ## Disbursement
 
-Disbursements send money from your MaliPoPay account to a mobile money wallet or bank account. Common uses: paying suppliers, sending salary, processing refunds.
+Disbursements send money from your Malipopay account to a mobile money wallet or bank account. Common uses: paying suppliers, sending salary, processing refunds.
 
 ```python
 payout = client.payments.disburse({
@@ -76,7 +76,7 @@ print(payout["reference"])  # "MPP-xyz789..."
 print(payout["status"])     # "PENDING"
 ```
 
-> **Important:** Disbursements debit your MaliPoPay float balance. Ensure you have sufficient funds before initiating a payout.
+> **Important:** Disbursements debit your Malipopay float balance. Ensure you have sufficient funds before initiating a payout.
 
 ## Payment Verification
 
@@ -186,14 +186,14 @@ payment = client.payments.get("MPP-abc123")
 
 ## Async Examples
 
-All payment methods are available on `AsyncMaliPoPay` with `await`:
+All payment methods are available on `AsyncMalipopay` with `await`:
 
 ```python
 import asyncio
-from malipopay import AsyncMaliPoPay
+from malipopay import AsyncMalipopay
 
 async def main():
-    async with AsyncMaliPoPay(os.environ["MALIPOPAY_API_KEY"]) as client:
+    async with AsyncMalipopay(os.environ["MALIPOPAY_API_KEY"]) as client:
         # Collect
         payment = await client.payments.collect({
             "description": "Async order #100",
@@ -219,10 +219,10 @@ asyncio.run(main())
 
 ```python
 from fastapi import FastAPI
-from malipopay import AsyncMaliPoPay
+from malipopay import AsyncMalipopay
 
 app = FastAPI()
-client = AsyncMaliPoPay(os.environ["MALIPOPAY_API_KEY"])
+client = AsyncMalipopay(os.environ["MALIPOPAY_API_KEY"])
 
 
 @app.post("/checkout")
@@ -255,9 +255,9 @@ async def shutdown():
 ### E-commerce Checkout
 
 ```python
-from malipopay import MaliPoPay, ValidationError
+from malipopay import Malipopay, ValidationError
 
-client = MaliPoPay(os.environ["MALIPOPAY_API_KEY"])
+client = Malipopay(os.environ["MALIPOPAY_API_KEY"])
 
 
 def process_checkout(order_id: str, amount: int, phone: str):

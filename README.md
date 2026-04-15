@@ -1,6 +1,6 @@
-# MaliPoPay Python SDK
+# Malipopay Python SDK
 
-Official Python SDK for the [MaliPoPay](https://malipopay.co.tz) payment platform. Accept payments via Mobile Money (M-Pesa, Airtel Money, Mixx/YAS, Halopesa, T-Pesa), Bank Transfer (CRDB, NMB), USSD, and Card (Visa, Mastercard) in Tanzania.
+Official Python SDK for the [Malipopay](https://malipopay.co.tz) payment platform. Accept payments via Mobile Money (M-Pesa, Airtel Money, Mixx/YAS, Halopesa, T-Pesa), Bank Transfer (CRDB, NMB), USSD, and Card (Visa, Mastercard) in Tanzania.
 
 ## Installation
 
@@ -11,9 +11,9 @@ pip install malipopay
 ## Quick Start
 
 ```python
-from malipopay import MaliPoPay
+from malipopay import Malipopay
 
-client = MaliPoPay("your-api-key")
+client = Malipopay("your-api-key")
 
 # Collect payment via mobile money
 payment = client.payments.collect({
@@ -29,10 +29,10 @@ print(payment["reference"])  # "PAY-abc123"
 
 ```python
 import asyncio
-from malipopay import AsyncMaliPoPay
+from malipopay import AsyncMalipopay
 
 async def main():
-    async with AsyncMaliPoPay("your-api-key") as client:
+    async with AsyncMalipopay("your-api-key") as client:
         payment = await client.payments.collect({
             "description": "Order #1234",
             "amount": 10000,
@@ -46,7 +46,7 @@ asyncio.run(main())
 ## Configuration
 
 ```python
-client = MaliPoPay(
+client = Malipopay(
     "your-api-key",
     environment="uat",           # "production" (default) or "uat"
     timeout=30.0,                # Request timeout in seconds (default: 30)
@@ -186,9 +186,9 @@ countries = client.references.countries()
 ## Webhook Handling
 
 ```python
-from malipopay import MaliPoPay
+from malipopay import Malipopay
 
-client = MaliPoPay("your-api-key", webhook_secret="whsec_your_secret")
+client = Malipopay("your-api-key", webhook_secret="whsec_your_secret")
 
 # Verify and parse webhook
 event = client.webhooks.construct_event(
@@ -206,10 +206,10 @@ elif event["type"] == "payment.failed":
 
 ```python
 from flask import Flask, request
-from malipopay import MaliPoPay, MaliPoPayError
+from malipopay import Malipopay, MalipopayError
 
 app = Flask(__name__)
-client = MaliPoPay("your-api-key", webhook_secret="whsec_your_secret")
+client = Malipopay("your-api-key", webhook_secret="whsec_your_secret")
 
 @app.route("/webhooks", methods=["POST"])
 def handle_webhook():
@@ -220,14 +220,14 @@ def handle_webhook():
         )
         print(f"Event: {event['type']}")
         return {"received": True}
-    except MaliPoPayError as e:
+    except MalipopayError as e:
         return {"error": str(e)}, 400
 ```
 
 ## Error Handling
 
 ```python
-from malipopay import MaliPoPay, AuthenticationError, ValidationError
+from malipopay import Malipopay, AuthenticationError, ValidationError
 
 try:
     client.payments.collect({...})
@@ -242,7 +242,7 @@ Error types: `AuthenticationError` (401), `PermissionError` (403), `NotFoundErro
 ## Requirements
 
 - Python 3.8+
-- MaliPoPay API key ([get one here](https://app.malipopay.co.tz))
+- Malipopay API key ([get one here](https://app.malipopay.co.tz))
 
 ## License
 
@@ -259,7 +259,7 @@ MIT
 | [Python](https://github.com/Malipopay/malipopay-python) | `pip install malipopay` |
 | [PHP](https://github.com/Malipopay/malipopay-php) | `composer require malipopay/malipopay-php` |
 | [Java](https://github.com/Malipopay/malipopay-java) | Maven / Gradle |
-| [.NET](https://github.com/Malipopay/malipopay-dotnet) | `dotnet add package MaliPoPay` |
+| [.NET](https://github.com/Malipopay/malipopay-dotnet) | `dotnet add package Malipopay` |
 | [Ruby](https://github.com/Malipopay/malipopay-ruby) | `gem install malipopay` |
 
 [API Reference](https://developers.malipopay.co.tz) | [OpenAPI Spec](https://github.com/Malipopay/malipopay-openapi) | [Test Scenarios](https://github.com/Malipopay/malipopay-sdk-tests)

@@ -1,9 +1,9 @@
-# Getting Started with MaliPoPay Python SDK
+# Getting Started with Malipopay Python SDK
 
 ## Prerequisites
 
 - **Python 3.8+** (the SDK uses type hints and `httpx` for HTTP)
-- A MaliPoPay account at [app.malipopay.co.tz](https://app.malipopay.co.tz)
+- A Malipopay account at [app.malipopay.co.tz](https://app.malipopay.co.tz)
 - An API key (see below)
 
 ## Installation
@@ -37,9 +37,9 @@ MALIPOPAY_API_KEY=mpk_live_xxxxxxxxxxxxxxxxxxxx
 
 ```python
 import os
-from malipopay import MaliPoPay
+from malipopay import Malipopay
 
-client = MaliPoPay(os.environ["MALIPOPAY_API_KEY"])
+client = Malipopay(os.environ["MALIPOPAY_API_KEY"])
 
 payment = client.payments.collect({
     "description": "Order #1234",
@@ -50,21 +50,21 @@ payment = client.payments.collect({
 print(payment)  # {"reference": "MPP-...", "status": "PENDING", ...}
 ```
 
-This sends a USSD push to the customer's phone. They confirm the payment on their handset, and MaliPoPay notifies you via webhook once it completes.
+This sends a USSD push to the customer's phone. They confirm the payment on their handset, and Malipopay notifies you via webhook once it completes.
 
 ## Sync vs Async Client
 
 The SDK provides two client classes:
 
-- **`MaliPoPay`** -- synchronous, uses `httpx.Client` under the hood. Good for scripts, Django, Flask, and simple applications.
-- **`AsyncMaliPoPay`** -- asynchronous, uses `httpx.AsyncClient`. Use this with FastAPI, aiohttp, or any `asyncio`-based application.
+- **`Malipopay`** -- synchronous, uses `httpx.Client` under the hood. Good for scripts, Django, Flask, and simple applications.
+- **`AsyncMalipopay`** -- asynchronous, uses `httpx.AsyncClient`. Use this with FastAPI, aiohttp, or any `asyncio`-based application.
 
 ### Synchronous
 
 ```python
-from malipopay import MaliPoPay
+from malipopay import Malipopay
 
-client = MaliPoPay(os.environ["MALIPOPAY_API_KEY"])
+client = Malipopay(os.environ["MALIPOPAY_API_KEY"])
 payment = client.payments.collect({
     "description": "Order #1234",
     "amount": 15000,
@@ -77,10 +77,10 @@ client.close()
 
 ```python
 import asyncio
-from malipopay import AsyncMaliPoPay
+from malipopay import AsyncMalipopay
 
 async def main():
-    client = AsyncMaliPoPay(os.environ["MALIPOPAY_API_KEY"])
+    client = AsyncMalipopay(os.environ["MALIPOPAY_API_KEY"])
     payment = await client.payments.collect({
         "description": "Order #1234",
         "amount": 15000,
@@ -96,7 +96,7 @@ Both clients support context managers (see [Configuration](./configuration.md) f
 
 ## Choosing an Environment
 
-MaliPoPay provides two environments:
+Malipopay provides two environments:
 
 | Environment    | Base URL                              | Use for                        |
 | -------------- | ------------------------------------- | ------------------------------ |
@@ -106,14 +106,14 @@ MaliPoPay provides two environments:
 By default the SDK connects to **production**. Switch to UAT for development and testing:
 
 ```python
-client = MaliPoPay(os.environ["MALIPOPAY_API_KEY"], environment="uat")
+client = Malipopay(os.environ["MALIPOPAY_API_KEY"], environment="uat")
 ```
 
 UAT uses the same API surface but does not move real money. Use it freely during development -- no charges apply.
 
 ## Project Structure
 
-The SDK is organized around resource namespaces that mirror the MaliPoPay API:
+The SDK is organized around resource namespaces that mirror the Malipopay API:
 
 ```
 client.payments       # Collections, disbursements, payment links, verification

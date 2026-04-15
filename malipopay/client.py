@@ -1,4 +1,4 @@
-"""MaliPoPay SDK client classes (sync and async)."""
+"""Malipopay SDK client classes (sync and async)."""
 
 from __future__ import annotations
 
@@ -16,14 +16,14 @@ from .resources.transactions import AsyncTransactions, Transactions
 from .webhooks import Webhooks
 
 
-class MaliPoPay:
-    """Synchronous MaliPoPay API client.
+class Malipopay:
+    """Synchronous Malipopay API client.
 
     Usage::
 
-        from malipopay import MaliPoPay
+        from malipopay import Malipopay
 
-        client = MaliPoPay("your-api-key")
+        client = Malipopay("your-api-key")
         payment = client.payments.collect({
             "description": "Order #1234",
             "amount": 10000,
@@ -43,7 +43,7 @@ class MaliPoPay:
     ) -> None:
         if not api_key:
             raise ValueError(
-                "MaliPoPay API key is required. Get yours at https://app.malipopay.co.tz"
+                "Malipopay API key is required. Get yours at https://app.malipopay.co.tz"
             )
 
         resolved_base_url = base_url or BASE_URLS.get(environment, BASE_URLS["production"])
@@ -69,23 +69,23 @@ class MaliPoPay:
         """Close the underlying HTTP client."""
         self._http.close()
 
-    def __enter__(self) -> "MaliPoPay":
+    def __enter__(self) -> "Malipopay":
         return self
 
     def __exit__(self, *args: object) -> None:
         self.close()
 
 
-class AsyncMaliPoPay:
-    """Asynchronous MaliPoPay API client.
+class AsyncMalipopay:
+    """Asynchronous Malipopay API client.
 
     Usage::
 
         import asyncio
-        from malipopay import AsyncMaliPoPay
+        from malipopay import AsyncMalipopay
 
         async def main():
-            client = AsyncMaliPoPay("your-api-key")
+            client = AsyncMalipopay("your-api-key")
             payment = await client.payments.collect({
                 "description": "Order #1234",
                 "amount": 10000,
@@ -108,7 +108,7 @@ class AsyncMaliPoPay:
     ) -> None:
         if not api_key:
             raise ValueError(
-                "MaliPoPay API key is required. Get yours at https://app.malipopay.co.tz"
+                "Malipopay API key is required. Get yours at https://app.malipopay.co.tz"
             )
 
         resolved_base_url = base_url or BASE_URLS.get(environment, BASE_URLS["production"])
@@ -134,7 +134,7 @@ class AsyncMaliPoPay:
         """Close the underlying async HTTP client."""
         await self._http.close()
 
-    async def __aenter__(self) -> "AsyncMaliPoPay":
+    async def __aenter__(self) -> "AsyncMalipopay":
         return self
 
     async def __aexit__(self, *args: object) -> None:

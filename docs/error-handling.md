@@ -1,14 +1,14 @@
 # Error Handling
 
-The MaliPoPay SDK uses a typed exception hierarchy so you can catch specific problems and respond appropriately -- whether that means retrying the request, showing a message to the user, or alerting your team.
+The Malipopay SDK uses a typed exception hierarchy so you can catch specific problems and respond appropriately -- whether that means retrying the request, showing a message to the user, or alerting your team.
 
 ## Exception Hierarchy
 
-All SDK exceptions inherit from `MaliPoPayError`, which inherits from Python's built-in `Exception`:
+All SDK exceptions inherit from `MalipopayError`, which inherits from Python's built-in `Exception`:
 
 ```
 Exception
-  └── MaliPoPayError            (base class for all SDK errors)
+  └── MalipopayError            (base class for all SDK errors)
         ├── AuthenticationError  (401 -- invalid or missing API key)
         ├── PermissionError      (403 -- key lacks required permissions)
         ├── NotFoundError        (404 -- resource does not exist)
@@ -24,7 +24,7 @@ Every exception has these attributes:
 | ------------- | --------------- | ------------------------------------------ |
 | `message`     | `str`           | Human-readable error description           |
 | `status_code` | `int` or `None` | HTTP status code (if applicable)           |
-| `code`        | `int` or `None` | MaliPoPay-specific error code              |
+| `code`        | `int` or `None` | Malipopay-specific error code              |
 | `details`     | `str` or `None` | Additional context from the API            |
 
 ## Catching Specific Exceptions
@@ -34,8 +34,8 @@ Import the exception classes you need and use `try/except`:
 ```python
 import os
 from malipopay import (
-    MaliPoPay,
-    MaliPoPayError,
+    Malipopay,
+    MalipopayError,
     AuthenticationError,
     PermissionError,
     NotFoundError,
@@ -45,7 +45,7 @@ from malipopay import (
     ConnectionError,
 )
 
-client = MaliPoPay(os.environ["MALIPOPAY_API_KEY"])
+client = Malipopay(os.environ["MALIPOPAY_API_KEY"])
 
 try:
     payment = client.payments.collect({
@@ -83,11 +83,11 @@ except ApiError as e:
 
 except ConnectionError as e:
     # Network failure, DNS error, or timeout
-    print(f"Cannot reach MaliPoPay API: {e.message}")
+    print(f"Cannot reach Malipopay API: {e.message}")
 
-except MaliPoPayError as e:
+except MalipopayError as e:
     # Catch-all for any other SDK error
-    print(f"MaliPoPay error: {e.message}")
+    print(f"Malipopay error: {e.message}")
 ```
 
 ## Retry Strategies
@@ -140,7 +140,7 @@ def collect_with_backoff(client, params, max_attempts=3):
 
 ```python
 import asyncio
-from malipopay import AsyncMaliPoPay, RateLimitError
+from malipopay import AsyncMalipopay, RateLimitError
 
 
 async def collect_with_retry(client, params, max_attempts=3):
@@ -182,9 +182,9 @@ def log_malipopay_error(error):
     }
 
     if isinstance(error, (ApiError, ConnectionError)):
-        logger.error("MaliPoPay ALERT: %s", entry)
+        logger.error("Malipopay ALERT: %s", entry)
     else:
-        logger.warning("MaliPoPay: %s", entry)
+        logger.warning("Malipopay: %s", entry)
 ```
 
 ## Common Errors and Solutions
@@ -204,10 +204,10 @@ def log_malipopay_error(error):
 
 ```python
 from flask import Flask, request, jsonify
-from malipopay import MaliPoPay, ValidationError, RateLimitError, MaliPoPayError
+from malipopay import Malipopay, ValidationError, RateLimitError, MalipopayError
 
 app = Flask(__name__)
-client = MaliPoPay(os.environ["MALIPOPAY_API_KEY"])
+client = Malipopay(os.environ["MALIPOPAY_API_KEY"])
 
 
 @app.route("/checkout", methods=["POST"])
@@ -230,7 +230,7 @@ def checkout():
             "retryAfter": e.retry_after,
         }), 429
 
-    except MaliPoPayError as e:
+    except MalipopayError as e:
         logger.error("Payment error: %s", e)
         return jsonify({"error": "Payment service error. Please try again."}), 502
 ```

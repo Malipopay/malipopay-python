@@ -1,8 +1,8 @@
 """Example: Collect a mobile money payment."""
 
-from malipopay import MaliPoPay, AuthenticationError, ValidationError
+from malipopay import Malipopay, AuthenticationError, ValidationError
 
-client = MaliPoPay("your-api-key")
+client = Malipopay("your-api-key")
 
 
 def collect_payment() -> None:

@@ -1,8 +1,8 @@
 """Example: Create and manage an invoice."""
 
-from malipopay import MaliPoPay
+from malipopay import Malipopay
 
-client = MaliPoPay("your-api-key")
+client = Malipopay("your-api-key")
 
 
 def create_and_manage_invoice() -> None:

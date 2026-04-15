@@ -1,4 +1,4 @@
-"""Customers resource for MaliPoPay API."""
+"""Customers resource for Malipopay API."""
 
 from __future__ import annotations
 

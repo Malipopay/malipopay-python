@@ -1,8 +1,8 @@
-"""Example: Send SMS messages via MaliPoPay."""
+"""Example: Send SMS messages via Malipopay."""
 
-from malipopay import MaliPoPay
+from malipopay import Malipopay
 
-client = MaliPoPay("your-api-key")
+client = Malipopay("your-api-key")
 
 
 def send_single_sms() -> None:

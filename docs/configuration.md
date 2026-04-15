@@ -1,21 +1,21 @@
 # Configuration
 
-The `MaliPoPay` and `AsyncMaliPoPay` constructors accept an API key and keyword arguments for configuration. This guide covers every option and when to use it.
+The `Malipopay` and `AsyncMalipopay` constructors accept an API key and keyword arguments for configuration. This guide covers every option and when to use it.
 
 ## Constructor Signature
 
 ```python
-from malipopay import MaliPoPay
+from malipopay import Malipopay
 
-client = MaliPoPay(api_key, **options)
+client = Malipopay(api_key, **options)
 ```
 
 ## All Options
 
 | Option           | Type    | Default        | Description                                     |
 | ---------------- | ------- | -------------- | ----------------------------------------------- |
-| `api_key`        | `str`   | *(required)*   | Your MaliPoPay API key (1st positional argument) |
-| `environment`    | `str`   | `"production"` | Which MaliPoPay environment to connect to       |
+| `api_key`        | `str`   | *(required)*   | Your Malipopay API key (1st positional argument) |
+| `environment`    | `str`   | `"production"` | Which Malipopay environment to connect to       |
 | `base_url`       | `str`   | *(auto)*       | Custom base URL (overrides environment)         |
 | `timeout`        | `float` | `30.0`         | Request timeout in seconds                      |
 | `retries`        | `int`   | `2`            | Number of automatic retries on 429/5xx errors   |
@@ -23,24 +23,24 @@ client = MaliPoPay(api_key, **options)
 
 ## api_key (Required)
 
-Your API key authenticates every request to the MaliPoPay API. The key is sent in the `apiToken` header.
+Your API key authenticates every request to the Malipopay API. The key is sent in the `apiToken` header.
 
 ```python
-client = MaliPoPay("mpk_live_xxxxxxxxxxxxxxxxxxxx")
+client = Malipopay("mpk_live_xxxxxxxxxxxxxxxxxxxx")
 ```
 
 **Best practice:** Never hardcode keys. Use environment variables:
 
 ```python
 import os
-client = MaliPoPay(os.environ["MALIPOPAY_API_KEY"])
+client = Malipopay(os.environ["MALIPOPAY_API_KEY"])
 ```
 
 Generate keys at [app.malipopay.co.tz](https://app.malipopay.co.tz) under **Settings > API Keys**. Use separate keys for production and UAT.
 
 ## environment
 
-Controls which MaliPoPay server the SDK connects to:
+Controls which Malipopay server the SDK connects to:
 
 | Value          | Base URL                              | Purpose                        |
 | -------------- | ------------------------------------- | ------------------------------ |
@@ -49,10 +49,10 @@ Controls which MaliPoPay server the SDK connects to:
 
 ```python
 # Development / testing
-client = MaliPoPay(os.environ["MALIPOPAY_API_KEY"], environment="uat")
+client = Malipopay(os.environ["MALIPOPAY_API_KEY"], environment="uat")
 
 # Production (default -- can be omitted)
-client = MaliPoPay(os.environ["MALIPOPAY_API_KEY"], environment="production")
+client = Malipopay(os.environ["MALIPOPAY_API_KEY"], environment="production")
 ```
 
 A common pattern is to switch based on an environment variable:
@@ -61,15 +61,15 @@ A common pattern is to switch based on an environment variable:
 import os
 
 env = "production" if os.environ.get("APP_ENV") == "production" else "uat"
-client = MaliPoPay(os.environ["MALIPOPAY_API_KEY"], environment=env)
+client = Malipopay(os.environ["MALIPOPAY_API_KEY"], environment=env)
 ```
 
 ## base_url
 
-Override the base URL entirely. This takes precedence over `environment`. Useful if MaliPoPay provides you with a custom endpoint or you are routing through a proxy.
+Override the base URL entirely. This takes precedence over `environment`. Useful if Malipopay provides you with a custom endpoint or you are routing through a proxy.
 
 ```python
-client = MaliPoPay(
+client = Malipopay(
     os.environ["MALIPOPAY_API_KEY"],
     base_url="https://custom-proxy.yourcompany.co.tz",
 )
@@ -83,7 +83,7 @@ Maximum time in seconds to wait for a response from the API. If a request takes 
 
 ```python
 # Increase timeout for slow networks
-client = MaliPoPay(os.environ["MALIPOPAY_API_KEY"], timeout=60.0)
+client = Malipopay(os.environ["MALIPOPAY_API_KEY"], timeout=60.0)
 ```
 
 The default of 30 seconds works well for most connections. Increase it if you are on a slow or unreliable network.
@@ -94,10 +94,10 @@ Number of automatic retries when a request fails with a `429` (rate limit) or `5
 
 ```python
 # Disable automatic retries
-client = MaliPoPay(os.environ["MALIPOPAY_API_KEY"], retries=0)
+client = Malipopay(os.environ["MALIPOPAY_API_KEY"], retries=0)
 
 # More retries for critical payment flows
-client = MaliPoPay(os.environ["MALIPOPAY_API_KEY"], retries=4)
+client = Malipopay(os.environ["MALIPOPAY_API_KEY"], retries=4)
 ```
 
 Retries only apply to `429` and `5xx` errors. Client errors (`401`, `403`, `404`, `422`) are never retried because the same request would produce the same error.
@@ -107,7 +107,7 @@ Retries only apply to `429` and `5xx` errors. Client errors (`401`, `403`, `404`
 The secret used to verify incoming webhook signatures. Without this, `client.webhooks.verify()` and `client.webhooks.construct_event()` will raise an error unless you pass the secret directly to those methods.
 
 ```python
-client = MaliPoPay(
+client = Malipopay(
     os.environ["MALIPOPAY_API_KEY"],
     webhook_secret=os.environ["MALIPOPAY_WEBHOOK_SECRET"],
 )
@@ -125,9 +125,9 @@ The SDK provides two client classes with identical configuration options:
 ### Synchronous Client
 
 ```python
-from malipopay import MaliPoPay
+from malipopay import Malipopay
 
-client = MaliPoPay(os.environ["MALIPOPAY_API_KEY"], environment="uat")
+client = Malipopay(os.environ["MALIPOPAY_API_KEY"], environment="uat")
 payment = client.payments.collect({...})
 client.close()
 ```
@@ -135,9 +135,9 @@ client.close()
 ### Asynchronous Client
 
 ```python
-from malipopay import AsyncMaliPoPay
+from malipopay import AsyncMalipopay
 
-client = AsyncMaliPoPay(os.environ["MALIPOPAY_API_KEY"], environment="uat")
+client = AsyncMalipopay(os.environ["MALIPOPAY_API_KEY"], environment="uat")
 payment = await client.payments.collect({...})
 await client.close()
 ```
@@ -146,11 +146,11 @@ Choose based on your framework:
 
 | Framework  | Client           |
 | ---------- | ---------------- |
-| Flask      | `MaliPoPay`      |
-| Django     | `MaliPoPay`      |
-| FastAPI    | `AsyncMaliPoPay` |
-| aiohttp    | `AsyncMaliPoPay` |
-| Scripts    | `MaliPoPay`      |
+| Flask      | `Malipopay`      |
+| Django     | `Malipopay`      |
+| FastAPI    | `AsyncMalipopay` |
+| aiohttp    | `AsyncMalipopay` |
+| Scripts    | `Malipopay`      |
 
 ## Context Managers
 
@@ -159,7 +159,7 @@ Both clients support context managers, which automatically close the underlying 
 ### Sync
 
 ```python
-with MaliPoPay(os.environ["MALIPOPAY_API_KEY"]) as client:
+with Malipopay(os.environ["MALIPOPAY_API_KEY"]) as client:
     payment = client.payments.collect({
         "description": "Order #1234",
         "amount": 15000,
@@ -171,7 +171,7 @@ with MaliPoPay(os.environ["MALIPOPAY_API_KEY"]) as client:
 ### Async
 
 ```python
-async with AsyncMaliPoPay(os.environ["MALIPOPAY_API_KEY"]) as client:
+async with AsyncMalipopay(os.environ["MALIPOPAY_API_KEY"]) as client:
     payment = await client.payments.collect({
         "description": "Order #1234",
         "amount": 15000,
@@ -198,7 +198,7 @@ MALIPOPAY_WEBHOOK_SECRET=whsec_uat_xxxxxxxxxxxxxxxxxxxx
 ```
 
 ```python
-client = MaliPoPay(
+client = Malipopay(
     os.environ["MALIPOPAY_API_KEY"],
     environment="uat",
     webhook_secret=os.environ.get("MALIPOPAY_WEBHOOK_SECRET"),
@@ -211,9 +211,9 @@ A production-ready setup with all options:
 
 ```python
 import os
-from malipopay import MaliPoPay
+from malipopay import Malipopay
 
-client = MaliPoPay(
+client = Malipopay(
     os.environ["MALIPOPAY_API_KEY"],
     environment="production" if os.environ.get("APP_ENV") == "production" else "uat",
     timeout=45.0,

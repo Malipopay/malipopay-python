@@ -1,10 +1,10 @@
-"""Tests for MaliPoPay error classes."""
+"""Tests for Malipopay error classes."""
 
 from malipopay.errors import (
     ApiError,
     AuthenticationError,
     ConnectionError,
-    MaliPoPayError,
+    MalipopayError,
     NotFoundError,
     PermissionError,
     RateLimitError,
@@ -12,9 +12,9 @@ from malipopay.errors import (
 )
 
 
-class TestMaliPoPayError:
+class TestMalipopayError:
     def test_base_error(self) -> None:
-        err = MaliPoPayError("something went wrong", status_code=500, code=1001)
+        err = MalipopayError("something went wrong", status_code=500, code=1001)
         assert str(err) == "something went wrong"
         assert err.message == "something went wrong"
         assert err.status_code == 500
@@ -22,11 +22,11 @@ class TestMaliPoPayError:
         assert err.details is None
 
     def test_base_error_with_details(self) -> None:
-        err = MaliPoPayError("fail", details="extra info")
+        err = MalipopayError("fail", details="extra info")
         assert err.details == "extra info"
 
     def test_is_exception(self) -> None:
-        assert issubclass(MaliPoPayError, Exception)
+        assert issubclass(MalipopayError, Exception)
 
 
 class TestAuthenticationError:
@@ -41,7 +41,7 @@ class TestAuthenticationError:
         assert err.status_code == 401
 
     def test_is_malipopay_error(self) -> None:
-        assert issubclass(AuthenticationError, MaliPoPayError)
+        assert issubclass(AuthenticationError, MalipopayError)
 
 
 class TestPermissionError:
@@ -51,7 +51,7 @@ class TestPermissionError:
         assert "Insufficient permissions" in err.message
 
     def test_is_malipopay_error(self) -> None:
-        assert issubclass(PermissionError, MaliPoPayError)
+        assert issubclass(PermissionError, MalipopayError)
 
 
 class TestNotFoundError:
@@ -61,7 +61,7 @@ class TestNotFoundError:
         assert "not found" in err.message
 
     def test_is_malipopay_error(self) -> None:
-        assert issubclass(NotFoundError, MaliPoPayError)
+        assert issubclass(NotFoundError, MalipopayError)
 
 
 class TestValidationError:
@@ -77,7 +77,7 @@ class TestValidationError:
         assert err.status_code == 422
 
     def test_is_malipopay_error(self) -> None:
-        assert issubclass(ValidationError, MaliPoPayError)
+        assert issubclass(ValidationError, MalipopayError)
 
 
 class TestRateLimitError:
@@ -92,7 +92,7 @@ class TestRateLimitError:
         assert err.retry_after == 30
 
     def test_is_malipopay_error(self) -> None:
-        assert issubclass(RateLimitError, MaliPoPayError)
+        assert issubclass(RateLimitError, MalipopayError)
 
 
 class TestApiError:
@@ -106,7 +106,7 @@ class TestApiError:
         assert err.code == 2001
 
     def test_is_malipopay_error(self) -> None:
-        assert issubclass(ApiError, MaliPoPayError)
+        assert issubclass(ApiError, MalipopayError)
 
 
 class TestConnectionError:
@@ -120,4 +120,4 @@ class TestConnectionError:
         assert err.message == "DNS resolution failed"
 
     def test_is_malipopay_error(self) -> None:
-        assert issubclass(ConnectionError, MaliPoPayError)
+        assert issubclass(ConnectionError, MalipopayError)

@@ -1,14 +1,14 @@
 # SMS
 
-MaliPoPay includes SMS messaging alongside payments, so you can send transaction receipts, payment reminders, OTP codes, and promotional messages through a single integration.
+Malipopay includes SMS messaging alongside payments, so you can send transaction receipts, payment reminders, OTP codes, and promotional messages through a single integration.
 
 ## Sending a Single SMS
 
 ```python
 import os
-from malipopay import MaliPoPay
+from malipopay import Malipopay
 
-client = MaliPoPay(os.environ["MALIPOPAY_API_KEY"])
+client = Malipopay(os.environ["MALIPOPAY_API_KEY"])
 
 result = client.sms.send({
     "sender": "MYSHOP",                    # Your registered Sender ID
@@ -113,7 +113,7 @@ results = client.sms.search({"query": "invoice"})
 A Sender ID is the name that appears as the "from" field on the recipient's phone. In Tanzania:
 
 - **Maximum 11 characters** -- alphanumeric only, no spaces or special characters.
-- **Must be registered** -- contact MaliPoPay support to register your Sender ID before use.
+- **Must be registered** -- contact Malipopay support to register your Sender ID before use.
 - **One ID per business** is typical, but you can register multiple.
 - **Avoid generic names** like `INFO`, `ALERT`, or `SMS` -- these are often blocked by carriers.
 
@@ -165,10 +165,10 @@ def on_payment_completed(client, event):
 
 ```python
 import asyncio
-from malipopay import AsyncMaliPoPay
+from malipopay import AsyncMalipopay
 
 async def main():
-    async with AsyncMaliPoPay(os.environ["MALIPOPAY_API_KEY"]) as client:
+    async with AsyncMalipopay(os.environ["MALIPOPAY_API_KEY"]) as client:
         # Single SMS
         await client.sms.send({
             "sender": "MYSHOP",

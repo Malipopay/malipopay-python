@@ -1,11 +1,11 @@
-"""MaliPoPay Python SDK - Official Python library for the MaliPoPay payment platform."""
+"""Malipopay Python SDK - Official Python library for the Malipopay payment platform."""
 
-from .client import AsyncMaliPoPay, MaliPoPay
+from .client import AsyncMalipopay, Malipopay
 from .errors import (
     ApiError,
     AuthenticationError,
     ConnectionError,
-    MaliPoPayError,
+    MalipopayError,
     NotFoundError,
     PermissionError,
     RateLimitError,
@@ -15,12 +15,12 @@ from .webhooks import Webhooks
 
 __all__ = [
     # Clients
-    "MaliPoPay",
-    "AsyncMaliPoPay",
+    "Malipopay",
+    "AsyncMalipopay",
     # Webhooks
     "Webhooks",
     # Errors
-    "MaliPoPayError",
+    "MalipopayError",
     "AuthenticationError",
     "PermissionError",
     "NotFoundError",
@@ -28,6 +28,15 @@ __all__ = [
     "RateLimitError",
     "ApiError",
     "ConnectionError",
+    # Backward-compatible aliases (deprecated)
+    "MaliPoPay",
+    "AsyncMaliPoPay",
+    "MaliPoPayError",
 ]
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
+
+# Backward-compatible aliases (deprecated, remove in v2.0.0)
+MaliPoPay = Malipopay  # deprecated
+AsyncMaliPoPay = AsyncMalipopay  # deprecated
+MaliPoPayError = MalipopayError  # deprecated

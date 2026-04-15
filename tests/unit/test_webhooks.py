@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from malipopay import MaliPoPayError, Webhooks
+from malipopay import MalipopayError, Webhooks
 
 
 SECRET = "whsec_test_secret_123"
@@ -42,7 +42,7 @@ class TestWebhooks:
 
     def test_verify_requires_secret(self) -> None:
         wh = Webhooks()
-        with pytest.raises(MaliPoPayError, match="Webhook secret is required"):
+        with pytest.raises(MalipopayError, match="Webhook secret is required"):
             wh.verify("payload", "sig")
 
     def test_verify_with_override_secret(self) -> None:
@@ -68,11 +68,11 @@ class TestWebhooks:
 
     def test_construct_event_invalid_signature(self) -> None:
         payload = '{"type":"payment.completed","data":{}}'
-        with pytest.raises(MaliPoPayError, match="signature verification failed"):
+        with pytest.raises(MalipopayError, match="signature verification failed"):
             self.webhooks.construct_event(payload, "sha256=bad")
 
     def test_construct_event_invalid_json(self) -> None:
         payload = "not valid json"
         sig = Webhooks.sign(payload, SECRET)
-        with pytest.raises(MaliPoPayError, match="not valid JSON"):
+        with pytest.raises(MalipopayError, match="not valid JSON"):
             self.webhooks.construct_event(payload, sig)

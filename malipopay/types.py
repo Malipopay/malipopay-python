@@ -1,4 +1,4 @@
-"""TypedDict definitions for MaliPoPay request and response types.
+"""TypedDict definitions for Malipopay request and response types.
 
 These types are provided for editor support and static type checking.
 They are compatible with Python 3.8+ via ``typing_extensions``.
@@ -21,7 +21,7 @@ else:
 Environment = Literal["production", "uat"]
 
 
-class MaliPoPayConfig(TypedDict, total=False):
+class MalipopayConfig(TypedDict, total=False):
     api_key: str
     environment: Environment
     base_url: str
