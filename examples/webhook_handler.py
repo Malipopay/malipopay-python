@@ -12,6 +12,17 @@ client = Malipopay(
 )
 
 
+# Stands in for your own records: what each order costs.
+ORDERS = {"ORDER-1001": 45000}
+
+
+def paid_in_full(event):
+    """True when the whole order is paid."""
+    total = ORDERS.get(event["customerReference"])
+    paid = event["status"] in ("SUCCESSFUL", "PAID")
+    return paid and total is not None and event["amount"] >= total
+
+
 @app.route("/webhooks", methods=["POST"])
 def handle_webhook():
     try:
@@ -27,8 +38,11 @@ def handle_webhook():
     reference = event["reference"]
 
     if name == "payment.confirmed":
-        # status is PARTIAL when only part of the amount has arrived.
-        print(f"Paid: {reference}, {event['amount']}, {event['status']}")
+        # Also comes when only part of the amount has arrived.
+        if paid_in_full(event):
+            print(f"Paid in full: {reference}, {event['amount']}")
+        else:
+            print(f"Not paid in full: {reference}, {event['amount']}, {event['status']}")
 
     elif name == "payment.failed":
         print(f"Not paid: {reference}. {event['message']}")

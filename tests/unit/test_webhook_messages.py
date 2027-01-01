@@ -132,8 +132,18 @@ def test_finds_the_examples() -> None:
     assert len(examples()) == 6
 
 
-@pytest.mark.parametrize("code", examples())
-def test_the_guides_example_runs_on_a_real_message(code: str, monkeypatch: pytest.MonkeyPatch) -> None:
+def order_total(reference: Any) -> Any:
+    """The merchant's own records."""
+    return {"ORDER-1001": 45000}.get(reference)
+
+
+def the_guides_check() -> str:
+    """The check the guide prints once and its examples use."""
+    blocks = re.findall(r"```python\n(.*?)```", (ROOT / "docs/webhooks.md").read_text(), re.S)
+    return next((code for code in blocks if code.startswith("def paid_in_full(")), "")
+
+
+def runner(code: str, monkeypatch: pytest.MonkeyPatch) -> Any:
     def module(name: str, **names: Any) -> None:
         monkeypatch.setitem(sys.modules, name, types.ModuleType(name))
         vars(sys.modules[name]).update(names)
@@ -154,10 +164,11 @@ def test_the_guides_example_runs_on_a_real_message(code: str, monkeypatch: pytes
         request = Request(body, signature)
         for name in ("get_data", "headers"):
             setattr(flask_request, name, getattr(request, name))
-        scope: Any = {"__name__": "guide", "raw_body": body, "request": request}
+        scope: Any = {"__name__": "guide", "raw_body": body, "request": request, "order_total": order_total}
         said = io.StringIO()
         with contextlib.redirect_stdout(said):
             try:
+                exec(the_guides_check(), scope)
                 exec(code, scope)
                 if "fastapi" in code:
                     answer = asyncio.run(scope["app"].handler(FastApiRequest(body, signature)))
@@ -173,8 +184,52 @@ def test_the_guides_example_runs_on_a_real_message(code: str, monkeypatch: pytes
                 answer = ({}, 400)
         return (answer[1] if isinstance(answer, tuple) else 200), said.getvalue()
 
+    return run
+
+
+@pytest.mark.parametrize("code", examples())
+def test_the_guides_example_runs_on_a_real_message(code: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    run = runner(code, monkeypatch)
     for body in BODIES:
         signature = Webhooks.sign(body, SECRET)
         assert run(body, signature)[0] == 200
         assert run(body.replace('"amount":', '"amount":1'), signature)[0] == 400
     assert "ML00001" in run(BODIES[0], Webhooks.sign(BODIES[0], SECRET))[1]
+
+
+acting = pytest.mark.parametrize("code", [e for e in examples() if "payment.confirmed" in e.values[0]])
+
+
+def test_finds_the_examples_that_act_on_a_payment() -> None:
+    assert sum("payment.confirmed" in example.values[0] for example in examples()) == 5
+    assert the_guides_check()
+
+
+@acting
+@pytest.mark.parametrize("fields", [{}, {"status": "PAID"}, {"amount": 50000}], ids=str)
+def test_a_whole_payment_counts_as_paid(code: str, fields: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    body = json.dumps({**json.loads(BODIES[0]), **fields})
+    status, said = runner(code, monkeypatch)(body, Webhooks.sign(body, SECRET))
+    assert status == 200
+    assert "Paid in full: ML00001" in said
+    assert "Not paid in full" not in said
+
+
+@acting
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"status": "PARTIAL", "amount": 20000},
+        {"status": "PARTIAL"},
+        {"amount": 44999},
+        {"customerReference": None},
+        {"customerReference": "ORDER-9999"},
+    ],
+    ids=str,
+)
+def test_anything_less_does_not(code: str, fields: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    body = json.dumps({**json.loads(BODIES[0]), **fields})
+    status, said = runner(code, monkeypatch)(body, Webhooks.sign(body, SECRET))
+    assert status == 200
+    assert "Not paid in full: ML00001" in said
+    assert "Paid in full" not in said

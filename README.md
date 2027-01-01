@@ -201,7 +201,12 @@ event = client.webhooks.construct_event(
 )
 
 if event["event"] == "payment.confirmed":
-    print("Paid:", event["reference"], event["amount"], event["status"])
+    # Also comes for a part payment. order_total is yours: what the order costs in your own records.
+    total = order_total(event["customerReference"])
+    if event["status"] in ("SUCCESSFUL", "PAID") and total is not None and event["amount"] >= total:
+        print("Paid in full:", event["reference"], event["amount"])
+    else:
+        print("Not paid in full:", event["reference"], event["amount"], event["status"])
 elif event["event"] == "payment.failed":
     print("Not paid:", event["reference"], event["message"])
 ```

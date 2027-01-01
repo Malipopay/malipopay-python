@@ -386,7 +386,7 @@ class WebhookEvent(TypedDict, total=False):
     reference: str
     customerReference: Optional[str]
     status: str
-    amount: int  # what was paid, sent or refunded; 0 when nothing was
+    amount: int  # what has been paid so far, or was sent or refunded; 0 when nothing was
     type: str  # the kind of payment, such as CHARGE or PAYOUT; not the event
     merchantAccountId: str
     customer: Optional[Dict[str, Any]]

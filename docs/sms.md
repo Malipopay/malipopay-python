@@ -153,6 +153,10 @@ def schedule_invoice_reminder(client, phones, invoice_ref, amount, due_date):
 
 ```python
 def on_payment_confirmed(client, event):
+    # paid_in_full is in the webhook guide: payment.confirmed also comes for a part payment.
+    if not paid_in_full(event):
+        return
+
     client.sms.send({
         "sender": "MYSHOP",
         "phoneNumber": event["customer"]["phoneNumber"],

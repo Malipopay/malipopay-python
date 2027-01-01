@@ -25,6 +25,19 @@ The SDK provides two verification methods:
 - `webhooks.verify(payload, signature)` -- returns `True` or `False`
 - `webhooks.construct_event(payload, signature)` -- verifies and parses in one step, raises `MalipopayError` on failure
 
+**Use the body exactly as it arrived.** The signature is over those bytes. A body that was read into an object and written out again can differ in a space or in the order of the fields, and is then refused.
+
+### When you change the webhook secret
+
+If the old and the new secret work side by side for a time, every message carries two signatures:
+
+| Header | Made with |
+| --- | --- |
+| `X-Malipopay-Signature` | the old secret |
+| `X-Malipopay-Signature-New` | the new secret |
+
+After that time there is only `X-Malipopay-Signature`, made with the new secret. The SDK checks the one header you hand it. To change over without losing a message, check `X-Malipopay-Signature` with the secret you have now. If it does not fit and the second header is there, check that one with the same secret. Refuse the message when neither fits.
+
 ## Flask Example
 
 ```python
@@ -66,10 +79,11 @@ def handle_event(event):
     order = event["customerReference"]  # the reference you sent with the payment
 
     if name == "payment.confirmed":
-        if event["status"] == "PARTIAL":
-            print(f"{order}: {event['amount']} so far, the rest is still to come")
+        # Also comes for a part payment. paid_in_full is further down in this guide.
+        if paid_in_full(event):
+            print(f"Paid in full: {event['reference']} for {order}")  # mark the order as paid
         else:
-            print(f"{order}: paid {event['amount']}")  # mark the order as paid
+            print(f"Not paid in full: {event['reference']}, {event['amount']}, {event['status']}")
 
     elif name == "payment.failed":
         print(f"{order}: not paid. {event['message']}")
@@ -126,9 +140,13 @@ def malipopay_webhook(request):
     # 3. Act on it
     print(f"{event['event']} for {event['reference']}")
 
-    if event["event"] == "payment.confirmed" and event["status"] != "PARTIAL":
-        # Order.objects.filter(number=event["customerReference"]).update(status="paid")
-        pass
+    if event["event"] == "payment.confirmed":
+        # Also comes for a part payment. paid_in_full is further down in this guide.
+        if paid_in_full(event):
+            print(f"Paid in full: {event['reference']}")
+            # Order.objects.filter(number=event["customerReference"]).update(status="paid")
+        else:
+            print(f"Not paid in full: {event['reference']}, {event['amount']}, {event['status']}")
 
     elif event["event"] == "payment.failed":
         # Order.objects.filter(number=event["customerReference"]).update(status="failed")
@@ -174,7 +192,11 @@ async def handle_webhook(request: Request):
 
     # Act on it
     if event["event"] == "payment.confirmed":
-        print(f"Paid: {event['reference']}, {event['amount']}, {event['status']}")
+        # Also comes for a part payment. paid_in_full is further down in this guide.
+        if paid_in_full(event):
+            print(f"Paid in full: {event['reference']}")
+        else:
+            print(f"Not paid in full: {event['reference']}, {event['amount']}, {event['status']}")
 
     return {"received": True}
 ```
@@ -239,13 +261,25 @@ All fields are at the top level. There is no `data` field.
 | `reference` | Malipopay's reference for the payment |
 | `customerReference` | Your own reference, when you sent one |
 | `status` | The payment's status |
-| `amount` | What was paid, sent or refunded. `0` when nothing was paid |
+| `amount` | What has been paid so far, or what was sent or refunded. `0` when nothing was paid |
 | `type` | The kind of payment, such as `CHARGE` (money in) or `PAYOUT` (money out). It is not the event |
 | `message` | One sentence you can show to a person |
 | `code` | The outcome as a number, the same for every network. `91051` means that the customer cancelled |
 | `channel`, `collections` | Money in only: how it was paid |
 
-Before you hand over goods, compare `amount` with what the order costs. A `PARTIAL` payment also sends `payment.confirmed`.
+### Is the order paid in full?
+
+`payment.confirmed` also comes when only part of the amount has arrived. So check two things before you hand over anything: `status` is `SUCCESSFUL` or `PAID`, and `amount` is at least what the order costs.
+
+```python
+def paid_in_full(event):
+    """True when the whole order is paid."""
+    total = order_total(event["customerReference"])  # from your own records
+    paid = event["status"] in ("SUCCESSFUL", "PAID")
+    return paid and total is not None and event["amount"] >= total
+```
+
+`order_total` is your own function: what the order costs in your own records. Do not take the price from the message. `amount` is everything that has come in through Malipopay so far, not only the last part. If you also took cash for the order, it is not in `amount`: look at that order yourself.
 
 ### If you used version 1.1.0 or older
 
