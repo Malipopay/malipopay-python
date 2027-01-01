@@ -1,246 +1,51 @@
 # Payments
 
-Payments are the core of Malipopay. The SDK supports three payment flows: **Collection** (receiving money), **Disbursement** (sending money out), and **Payment Links** (shareable payment pages). All amounts are in whole shillings -- for TZS, `15000` means TZS 15,000.
+Collect money from a customer's phone, share a payment link, and follow a payment until it is paid. Amounts are whole shillings: `15000` is TZS 15,000.
 
-## Payment Types at a Glance
+The SDK's calls that pay money out are not open to API keys yet. See [Calls that need a dashboard sign-in](#calls-that-need-a-dashboard-sign-in).
 
-| Type           | Direction        | Method                       | When to use                                |
-| -------------- | ---------------- | ---------------------------- | ------------------------------------------ |
-| Collection     | Customer -> You  | `payments.collect()`         | Receive payment for goods/services         |
-| Disbursement   | You -> Recipient | `payments.disburse()`        | Pay suppliers, salaries, refunds           |
-| Payment Link   | Customer -> You  | `payments.create_link()`     | Share a payment page via SMS or WhatsApp   |
-| Generic        | Either           | `payments.initiate()`        | Advanced: full control over payment mode   |
+## Collect from a phone
 
-## Mobile Money Collection
-
-When you collect via mobile money, Malipopay sends a USSD push to the customer's phone. The customer confirms the payment on their handset (entering their PIN), and the funds settle into your Malipopay account.
-
-### Supported Providers
-
-- **M-Pesa** (Vodacom Tanzania) -- phone numbers starting with `2557xx`
-- **Airtel Money** (Airtel Tanzania) -- phone numbers starting with `25578x`, `25568x`
-- **Tigo Pesa / MiX by Yas** -- phone numbers starting with `25571x`, `25565x`
-- **Halopesa** (Halotel) -- phone numbers starting with `25562x`
-- **T-Pesa** (TTCL)
-- **CRDB Bank** and **NMB Bank** -- bank transfers
-- **USSD** (*146*08#) -- manual USSD payment
-- **Card** (Visa/Mastercard)
-
-The SDK automatically routes to the correct provider based on the phone number prefix.
-
-### Basic Collection
+Malipopay sends a prompt to the customer's phone, and the customer confirms it with their PIN. The network is worked out from the phone number, so you do not send it.
 
 ```python
 import os
+
 from malipopay import Malipopay
 
 client = Malipopay(os.environ["MALIPOPAY_API_KEY"])
 
 payment = client.payments.collect({
-    "description": "Order #5678 - 2x Kilimanjaro T-Shirts",
-    "amount": 45000,                  # TZS 45,000
-    "phoneNumber": "255712345678",    # Customer's M-Pesa number
-})
-
-print(payment["reference"])  # "MPP-abc123..."
-print(payment["status"])     # "PROCESSING": waiting for the customer to confirm
-```
-
-After this call returns, the customer sees a USSD prompt on their phone. The payment then becomes `SUCCESSFUL` or `FAILED`, depending on their action.
-
-### Collection with a Custom Reference
-
-Provide your own reference to correlate payments with your internal system:
-
-```python
-payment = client.payments.collect({
-    "description": "Invoice INV-2024-0042",
-    "amount": 150000,
-    "phoneNumber": "255784567890",
-    "reference": "INV-2024-0042",
-})
-```
-
-## Disbursement
-
-Disbursements send money from your Malipopay account to a mobile money wallet or bank account. Common uses: paying suppliers, sending salary, processing refunds.
-
-```python
-payout = client.payments.disburse({
-    "description": "Salary - January 2024 - John Doe",
-    "amount": 800000,                 # TZS 800,000
-    "phoneNumber": "255654321000",
-})
-
-print(payout["reference"])  # "MPP-xyz789..."
-print(payout["status"])     # "PENDING"
-```
-
-> **Important:** Disbursements debit your Malipopay float balance. Ensure you have sufficient funds before initiating a payout.
-
-## Payment Verification
-
-After initiating a collection, the payment starts in `PENDING` status. You should verify the payment to check its final state.
-
-### Approach 1: Poll for Status
-
-```python
-import time
-
-
-def wait_for_payment(client, reference, max_attempts=10, delay=5):
-    for _ in range(max_attempts):
-        result = client.payments.verify(reference)
-
-        if result["status"] in ("SUCCESSFUL", "PAID"):
-            print("Payment successful!")
-            return result
-
-        if result["status"] in ("FAILED", "REJECTED", "CUSTOMER_REJECTED", "CANCELLED", "EXPIRED"):
-            raise Exception(f"Payment {result['status']}: {reference}")
-
-        # Still open: wait and look again
-        time.sleep(delay)
-
-    # Not an answer: the customer can still pay. Keep checking, do not collect again.
-    raise Exception(f"Payment {reference} is still open")
-
-
-# Usage
-payment = client.payments.collect({
-    "description": "Order #9999",
-    "amount": 30000,
+    "description": "Order #5678",
+    "amount": 45000,
     "phoneNumber": "255712345678",
+    "reference": "ORDER-5678",  # your own, so you can find the payment again
 })
 
-confirmed = wait_for_payment(client, payment["reference"])
+print(payment["reference"])  # the payment's number at Malipopay
+print(payment["status"])  # still open: the customer has not confirmed yet
 ```
 
-### Approach 2: Use Webhooks (Recommended)
+| Field | |
+| --- | --- |
+| `amount` | Needed. A number |
+| `phoneNumber` | Needed. Like `255712345678`, without a `+` |
+| `description` | What the payment is for |
+| `reference` | Your own reference. It comes back as `customerReference` |
+| `amountType` | `FULL`, `FIXED` or `FLEXIBLE` |
 
-Instead of polling, configure a webhook endpoint to receive real-time notifications. See the [Webhooks Guide](./webhooks.md) for setup instructions. The typical flow is:
+Your `reference` is a label. Two payments with the same one are two payments.
 
-1. Call `payments.collect()` -- returns immediately with `PENDING` status
-2. Return a "payment initiated" response to your frontend
-3. Receive a `payment.confirmed` or `payment.failed` webhook
-4. Update your order/invoice status accordingly
+## Is it paid?
 
-## Payment Links
-
-Payment links create a shareable URL that customers can use to pay:
+The payment is still open when the call returns. Wait for the [webhook](./webhooks.md): it arrives when the payment is paid or has failed. You can also ask:
 
 ```python
-link = client.payments.create_link({
-    "amount": 50000,
-    "phoneNumber": "255712345678",
-})
-
-print(link["link"])  # "https://pay.malipopay.co.tz/..."
-# Send this URL to the customer via SMS, WhatsApp, or email
+found = client.payments.verify("ML00001")
+print(found["status"])
 ```
 
-## Retry Failed Collections
-
-If a collection has failed (e.g., the customer did not respond in time), you can send the prompt again. Check its status first: a payment that is still pending can still be paid, and another prompt could make the customer pay twice.
-
-```python
-client.payments.retry("MPP-abc123")  # sends a new USSD prompt
-```
-
-> **Note:** Only failed collections can be retried. Completed or reversed payments cannot be retried.
-
-## Searching and Listing Payments
-
-### List All Payments
-
-```python
-payments = client.payments.list()
-```
-
-### List with Filters
-
-```python
-payments = client.payments.list({
-    "status": "SUCCESSFUL",
-    "dateFrom": "2024-01-01",
-    "dateTo": "2024-01-31",  # included
-    "page": 1,
-    "limit": 50,
-})
-```
-
-### Search Payments
-
-```python
-results = client.payments.search({
-    "customerReference": "ORDER-5678",  # your own reference
-    "status": "SUCCESSFUL",
-})
-```
-
-### Get a Specific Payment
-
-```python
-payment = client.payments.get("MPP-abc123")
-```
-
-## Async Examples
-
-All payment methods are available on `AsyncMalipopay` with `await`:
-
-```python
-import asyncio
-from malipopay import AsyncMalipopay
-
-async def main():
-    async with AsyncMalipopay(os.environ["MALIPOPAY_API_KEY"]) as client:
-        # Collect
-        payment = await client.payments.collect({
-            "description": "Async order #100",
-            "amount": 25000,
-            "phoneNumber": "255712345678",
-        })
-
-        # Disburse
-        payout = await client.payments.disburse({
-            "description": "Refund for order #99",
-            "amount": 25000,
-            "phoneNumber": "255754321000",
-        })
-
-        # Verify
-        result = await client.payments.verify(payment["reference"])
-        print(result["status"])
-
-asyncio.run(main())
-```
-
-### FastAPI Example
-
-```python
-from fastapi import FastAPI
-from malipopay import AsyncMalipopay
-
-app = FastAPI()
-client = AsyncMalipopay(os.environ["MALIPOPAY_API_KEY"])
-
-
-@app.post("/checkout")
-async def checkout(order_id: str, amount: int, phone: str):
-    payment = await client.payments.collect({
-        "description": f"Order {order_id}",
-        "amount": amount,
-        "phoneNumber": phone,
-    })
-    return {"reference": payment["reference"], "status": payment["status"]}
-
-
-@app.on_event("shutdown")
-async def shutdown():
-    await client.close()
-```
-
-## Payment Statuses
+The statuses:
 
 | Status | Meaning |
 | ------ | ------- |
@@ -253,64 +58,97 @@ async def shutdown():
 
 Treat a status you do not know as still open, and do not collect again because of it.
 
-## Common Patterns
+### Wait for the answer in your own code
 
-### E-commerce Checkout
-
-```python
-from malipopay import Malipopay, ValidationError
-
-client = Malipopay(os.environ["MALIPOPAY_API_KEY"])
-
-
-def process_checkout(order_id: str, amount: int, phone: str):
-    try:
-        payment = client.payments.collect({
-            "description": f"Order {order_id}",
-            "amount": amount,
-            "phoneNumber": phone,
-            "reference": order_id,
-        })
-
-        # Store reference in your database
-        db.orders.update(order_id, payment_reference=payment["reference"])
-
-        return {"reference": payment["reference"], "status": "PENDING"}
-
-    except ValidationError as e:
-        return {"error": "Invalid payment details", "message": str(e)}
-```
-
-### Batch Disbursements
+Useful in a script or a test. In your shop, use the webhook.
 
 ```python
-def pay_employees(payroll):
-    results = []
-    for employee in payroll:
-        try:
-            payout = client.payments.disburse({
-                "description": f"Salary - {employee['name']}",
-                "amount": employee["amount"],
-                "phoneNumber": employee["phone"],
-            })
-            results.append({"name": employee["name"], "reference": payout["reference"], "status": "initiated"})
-        except Exception as e:
-            # A lost answer can still be a payout that went out: check it before paying again.
-            results.append({"name": employee["name"], "error": str(e), "status": "check first"})
-    return results
+import time
 
+CLOSED = {"FAILED", "REJECTED", "CUSTOMER_REJECTED", "CANCELLED", "EXPIRED"}
 
-# Usage
-payroll = [
-    {"name": "Amina Hassan", "phone": "255712345678", "amount": 1200000},
-    {"name": "Juma Bakari", "phone": "255754321000", "amount": 950000},
-    {"name": "Fatma Ngowi", "phone": "255687654321", "amount": 1100000},
-]
-results = pay_employees(payroll)
+def wait_for_payment(client, reference, timeout=120, interval=5):
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        status = client.payments.verify(reference)["status"]
+        if status in ("SUCCESSFUL", "PAID"):
+            return "paid"
+        if status in CLOSED:
+            return "not paid"
+        time.sleep(interval)
+    return "still open"  # the customer can still pay: keep checking, do not collect again
+
+print(wait_for_payment(client, "ML00001"))
 ```
 
-## Next Steps
+**A payment that is still open is not a failed one.** The customer can still pay, so keep checking and do not collect again. The same goes for a timeout or a `504`: look for the payment by your own reference first. See [Error handling](./error-handling.md).
 
-- [Webhooks](./webhooks.md) -- receive real-time payment status updates
-- [Invoices](./invoices.md) -- create invoices and record payments against them
-- [Error Handling](./error-handling.md) -- handle payment errors gracefully
+## Payment links
+
+A link to a page where the customer pays. Send it by SMS, WhatsApp or email.
+
+```python
+link = client.payments.create_link({
+    "amount": 50000,
+    "phoneNumber": "255712345678",  # the customer's number, needed
+    "description": "Annual membership",
+    "reference": "MEMBER-0042",
+})
+
+print(link["link"])  # the address to send
+```
+
+It takes the same fields as a collection.
+
+## Send the prompt again
+
+For a collection that has failed, for example because the customer was too late. **Check its status first:** a payment that is still open can still be paid, and a second prompt can make the customer pay twice.
+
+```python
+client.payments.retry("ML00001")
+```
+
+## Find payments
+
+```python
+payment = client.payments.get("ML00001")
+print(payment["status"])
+```
+
+```python
+# By the reference you sent when you made the payment
+found = client.payments.search({"customerReference": "ORDER-5678"})
+
+# The paid ones of January, page 2
+january = client.payments.list({
+    "status": "SUCCESSFUL",
+    "dateFrom": "2027-01-01",
+    "dateTo": "2027-01-31",  # this day is included
+    "page": 2,
+    "limit": 50,
+})
+for payment in january["docs"]:
+    print(payment["reference"], payment["status"])
+```
+
+`list` and `search` filter on `status`, `mode` (`CHARGE` or `PAYOUT`), `customerReference`, `reference`, `phone`, `fullName`, `network`, `dateFrom` and `dateTo`.
+
+## Calls that need a dashboard sign-in
+
+These calls are in the SDK, but the server answers an API key with an error. They need a dashboard sign-in and are not open to API keys yet. Use the [dashboard](https://pay.malipopay.co.tz) for now.
+
+| Call | What it does |
+| --- | --- |
+| `payments.disburse` | Send money out |
+| `payments.approve` | Approve a payout |
+| `payments.confirm_approval` | Confirm an approval with its code |
+| `payments.dashboard` | Totals for the dashboard |
+| `payments.report` | The payment report |
+
+A payout you make in the dashboard does send its [webhook](./webhooks.md), so your system can follow it.
+
+## Next
+
+- [Webhooks](./webhooks.md): hear it the moment a payment is paid
+- [Invoices](./invoices.md): bill a customer
+- [Error handling](./error-handling.md): what to do when there is no clear answer

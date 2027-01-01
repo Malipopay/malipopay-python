@@ -191,6 +191,6 @@ asyncio.run(main())
 
 ## Next Steps
 
-- [Payments](./payments.md) -- collect and disburse payments
+- [Payments](./payments.md) -- collect money and share payment links
 - [Webhooks](./webhooks.md) -- trigger SMS from payment events
 - [Error Handling](./error-handling.md) -- handle SMS delivery errors

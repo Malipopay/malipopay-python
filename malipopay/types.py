@@ -65,7 +65,7 @@ class SearchParams(PaginationParams, total=False):
 # Payments
 # ---------------------------------------------------------------------------
 
-PaymentMode = Literal["PAYOUT", "CHARGE", "REFUND"]
+PaymentMode = Literal["PAYOUT", "CHARGE"]
 Currency = Literal["TZS", "USD", "NGN"]
 # Paid: SUCCESSFUL or PAID. PARTIAL: part of the amount has arrived.
 # Not paid and closed: FAILED, REJECTED, CUSTOMER_REJECTED, CANCELLED, EXPIRED.
@@ -86,15 +86,11 @@ PaymentStatus = Literal[
     "EXPIRED",
     "SUSPENDED",
 ]
-PaymentMethodType = Literal["MOBILE_MONEY", "BANK", "CARD", "USSD"]
+PaymentMethodType = str  # the exact method, such as MPESA_TZ_PUSH or CARD
 
 
 class PaymentMethodDetails(TypedDict, total=False):
     type: PaymentMethodType
-    provider: str
-    accountNumber: str
-    phoneNumber: str
-    bankCode: str
 
 
 class PaymentCustomer(TypedDict, total=False):
@@ -115,6 +111,7 @@ class InitiatePaymentParams(TypedDict, total=False):
 
 class CollectionParams(TypedDict, total=False):
     reference: str
+    amountType: Literal["FULL", "FIXED", "FLEXIBLE"]
     description: str
     amount: int
     phoneNumber: str
@@ -131,6 +128,7 @@ class PayNowParams(TypedDict, total=False):
     amount: int
     reference: str
     env: Literal["PROD", "TEST"]
+    customer: Dict[str, str]  # mno and phoneNumber; the server needs it
 
 
 class ApprovePaymentParams(TypedDict, total=False):
@@ -141,6 +139,9 @@ class ApprovePaymentParams(TypedDict, total=False):
 class CreatePaymentLinkParams(TypedDict, total=False):
     amount: int
     phoneNumber: str
+    description: str
+    reference: str  # your own; it comes back as customerReference
+    amountType: Literal["FULL", "FIXED", "FLEXIBLE"]
 
 
 class PaymentReportParams(TypedDict, total=False):
@@ -176,16 +177,13 @@ class PaymentSearchParams(TypedDict, total=False):
 # Customers
 # ---------------------------------------------------------------------------
 
-CustomerType = Literal["INDIVIDUAL", "BUSINESS"]
-
-
 class CreateCustomerParams(TypedDict, total=False):
     phoneNumber: str
     firstname: str
     lastname: str
     email: str
-    type: CustomerType
-    address: Dict[str, Any]
+    business_name: str
+    billingAddress: Dict[str, str]  # address_1, address_2, city, state, postcode, country
 
 
 class CustomerResponse(TypedDict, total=False):
@@ -194,7 +192,9 @@ class CustomerResponse(TypedDict, total=False):
     firstname: str
     lastname: str
     email: str
-    type: str
+    business_name: str
+    customer_no: str
+    mno: str  # the mobile network
     project: str
     deleted: bool
     createdAt: str
@@ -215,50 +215,88 @@ class CustomerSearchParams(TypedDict, total=False):
 # Invoices
 # ---------------------------------------------------------------------------
 
-InvoiceStatus = Literal["DRAFT", "SENT", "PAID", "OVERDUE", "CANCELLED"]
+InvoiceStatus = Literal[
+    "CREATED",
+    "DRAFT",
+    "AWAITING_APPROVAL",
+    "APPROVED",
+    "OPENED",
+    "VIEWED",
+    "OVERDUE",
+    "PAID",
+    "REJECTED",
+    "CUSTOMER_REJECTED",
+    "CANCELLED",
+    "FAILED",
+]
 
 
 class InvoiceItem(TypedDict, total=False):
-    description: str
-    quantity: int
-    unitPrice: int
-    amount: int
+    name: str  # the name of the product or service
+    description: str  # the text on the invoice
+    quantity: float
+    unit_price: float  # includes VAT, unless price_includes_vat is False
+    tax_code: int  # the tax class: 1 to 5, for A to E
+    item_code: str  # a product_no; without it, the line is also saved as a new product
+    discount: float
+    price_includes_vat: bool
+
+
+class InvoiceCustomer(TypedDict, total=False):
+    """Found by phone number, or saved when it is new."""
+
+    firstname: str
+    lastname: str
+    phoneNumber: str
+    email: str
+    business_name: str
 
 
 class CreateInvoiceParams(TypedDict, total=False):
-    customer: str
+    type: Literal["INVOICE", "DRAFT", "PROFORMA"]  # DRAFT when you leave it out
+    customer: InvoiceCustomer
     items: List[InvoiceItem]
-    dueDate: str
+    due_date: str  # like 2027-02-15
+    invoice_date: str
     currency: str
     notes: str
-    taxRate: int
+    footer: str
 
 
 class RecordPaymentParams(TypedDict, total=False):
-    invoiceId: str
-    amount: int
+    """Name the invoice by ``invoice_no`` or by ``invoice_id``."""
+
+    invoice_no: str
+    invoice_id: str
+    amount: float  # not more than what is still owed
+    channel: str  # how the money came, such as CASH
     reference: str
-    method: str
+    paidAt: str
+    note: str
 
 
 class ApproveDraftParams(TypedDict, total=False):
-    invoiceId: str
+    invoice_id: str
+    type: Literal["INVOICE"]
 
 
 class InvoiceResponse(TypedDict, total=False):
     _id: str
-    reference: str
-    customer: str
+    invoice_no: str
+    type: str
+    customer: Dict[str, Any]
     items: List[InvoiceItem]
-    subtotal: int
-    tax: int
-    total: int
+    total: float
+    tax_amount: float
+    net_amount: float
+    amount_due: float
+    amount_paid: float
     currency: str
     status: InvoiceStatus
-    dueDate: str
+    payment_status: Literal["UNPAID", "PARTIAL", "PAID"]
+    invoice_date: str
+    due_date: str
     notes: str
-    project: str
-    deleted: bool
     createdAt: str
 
 
@@ -269,25 +307,27 @@ class InvoiceResponse(TypedDict, total=False):
 
 class CreateProductParams(TypedDict, total=False):
     name: str
+    unit_price: float
     description: str
-    price: int
-    currency: str
+    product_type: Literal["product", "service", "event"]
     category: str
-    unit: str
-    taxable: bool
-    active: bool
+    salesTax: str  # the id of a sales tax
+    is_sold: bool
+    is_bought: bool
+
+
+class UpdateProductParams(CreateProductParams, total=False):
+    productId: str
 
 
 class ProductResponse(TypedDict, total=False):
     _id: str
+    product_no: str
     name: str
     description: str
-    price: int
-    currency: str
+    unit_price: float
+    product_type: str
     category: str
-    unit: str
-    taxable: bool
-    active: bool
     project: str
     deleted: bool
     createdAt: str

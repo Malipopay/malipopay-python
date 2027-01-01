@@ -1,48 +1,36 @@
-"""Example: Create and manage an invoice."""
+"""Example: make an invoice, and record a payment in cash."""
 
 from malipopay import Malipopay
 
 client = Malipopay("your-api-key")
 
 
-def create_and_manage_invoice() -> None:
-    # Create a customer first
-    customer = client.customers.create({
-        "phoneNumber": "255712345678",
-        "firstname": "John",
-        "lastname": "Doe",
-        "email": "john@example.com",
-    })
-    print(f"Customer created: {customer['_id']}")
-
-    # Create an invoice
+def main() -> None:
+    # The customer is saved by itself, by phone number
     invoice = client.invoices.create({
-        "customer": customer["_id"],
+        "type": "INVOICE",  # leave it out to make a draft
+        "customer": {
+            "firstname": "Juma",
+            "lastname": "Bakari",
+            "phoneNumber": "255712345678",
+        },
         "items": [
-            {"description": "Web Development", "quantity": 1, "unitPrice": 500000},
-            {"description": "Hosting (1 year)", "quantity": 1, "unitPrice": 120000},
+            {"name": "Website", "description": "Website development", "quantity": 1, "unit_price": 2000000, "tax_code": 1},
+            {"name": "Hosting", "description": "Hosting, per month", "quantity": 12, "unit_price": 50000, "tax_code": 1},
         ],
-        "dueDate": "2026-05-01",
-        "currency": "TZS",
-        "taxRate": 18,
-        "notes": "Payment due within 30 days",
+        "due_date": "2027-02-15",
+        "notes": "Thank you for your business",
     })
-    print(f"Invoice created: {invoice['reference']}")
-    print(f"Total: {invoice['total']} {invoice['currency']}")
+    print(f"Invoice: {invoice['invoice_no']}")
+    print(f"Total: {invoice['total']}")
 
-    # Record a payment against the invoice
+    # The customer paid a part in cash
     client.invoices.record_payment({
-        "invoiceId": invoice["_id"],
-        "amount": 620000,
-        "reference": "PAY-abc123",
-        "method": "mobile_money",
+        "invoice_no": invoice["invoice_no"],
+        "amount": 500000,
+        "channel": "CASH",
     })
-    print("Payment recorded against invoice")
-
-    # Get next invoice number
-    next_no = client.invoices.next_invoice_no()
-    print(f"Next invoice number: {next_no}")
 
 
 if __name__ == "__main__":
-    create_and_manage_invoice()
+    main()

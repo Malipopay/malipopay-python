@@ -15,15 +15,19 @@ class Transactions:
         self._http = http
 
     def list(self, params: Optional[Dict[str, Any]] = None) -> Any:
+        """Needs a dashboard sign-in, not open to API keys yet."""
         return self._http.get("/api/v1/transactions", params)
 
     def get(self, id: str) -> Any:
+        """Needs a dashboard sign-in, not open to API keys yet."""
         return self._http.get(f"/api/v1/transactions/{quote(id, safe='')}")
 
     def search(self, params: Dict[str, Any]) -> Any:
+        """Needs a dashboard sign-in, not open to API keys yet."""
         return self._http.get("/api/v1/transactions/search", with_skip(params))
 
     def paginate(self, params: Optional[Dict[str, Any]] = None) -> Any:
+        """Needs a dashboard sign-in, not open to API keys yet."""
         return self._http.get("/api/v1/transactions/pagination", with_dates(params))
 
     def tariffs(self, params: Optional[Dict[str, Any]] = None) -> Any:
@@ -38,15 +42,19 @@ class AsyncTransactions:
         self._http = http
 
     async def list(self, params: Optional[Dict[str, Any]] = None) -> Any:
+        """Needs a dashboard sign-in, not open to API keys yet."""
         return await self._http.get("/api/v1/transactions", params)
 
     async def get(self, id: str) -> Any:
+        """Needs a dashboard sign-in, not open to API keys yet."""
         return await self._http.get(f"/api/v1/transactions/{quote(id, safe='')}")
 
     async def search(self, params: Dict[str, Any]) -> Any:
+        """Needs a dashboard sign-in, not open to API keys yet."""
         return await self._http.get("/api/v1/transactions/search", with_skip(params))
 
     async def paginate(self, params: Optional[Dict[str, Any]] = None) -> Any:
+        """Needs a dashboard sign-in, not open to API keys yet."""
         return await self._http.get("/api/v1/transactions/pagination", with_dates(params))
 
     async def tariffs(self, params: Optional[Dict[str, Any]] = None) -> Any:
