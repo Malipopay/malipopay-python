@@ -25,7 +25,10 @@ BASE_URLS = {
     "uat": "https://core-uat.malipopay.co.tz",
 }
 
-DEFAULT_TIMEOUT = 30.0  # seconds
+DEFAULT_TIMEOUT = 30.0  # seconds, for reads
+# The server gives up after 60 seconds and says so with a 504. Waiting a little
+# longer gets that answer, instead of both sides giving up at the same moment.
+DEFAULT_SEND_TIMEOUT = 65.0
 DEFAULT_RETRIES = 2  # for reads; see _retries_for
 
 
@@ -82,6 +85,13 @@ def _retries_for(method: str, url: str, asked: Optional[int]) -> int:
     return DEFAULT_RETRIES if asked is None else asked
 
 
+def _timeout_for(method: str, url: str, asked: Optional[float]) -> float:
+    """How long to wait: what the merchant asked for, for every call."""
+    if asked is not None:
+        return asked
+    return DEFAULT_TIMEOUT if _is_read(method, url) else DEFAULT_SEND_TIMEOUT
+
+
 def _unanswered(message: str, method: str, url: str) -> ConnectionError:
     """The error for a request that got no answer and may have been carried out."""
     if _is_read(method, url):
@@ -106,14 +116,14 @@ class HttpClient:
         self,
         base_url: str,
         api_key: str,
-        timeout: float = DEFAULT_TIMEOUT,
+        timeout: Optional[float] = None,
         retries: Optional[int] = None,
     ) -> None:
         self._base_url = base_url
         self._api_key = api_key
         self._timeout = timeout
         self._retries = retries
-        self._client = httpx.Client(timeout=timeout)
+        self._client = httpx.Client()
 
     def _headers(self) -> Dict[str, str]:
         return {
@@ -148,19 +158,21 @@ class HttpClient:
         json_body: Optional[Any] = None,
         attempt: int = 0,
     ) -> Any:
+        timeout = _timeout_for(method, url, self._timeout)
         try:
             response = self._client.request(
                 method,
                 url,
                 json=json_body,
                 headers=self._headers(),
+                timeout=timeout,
             )
         except httpx.TimeoutException:
             if attempt < _retries_for(method, url, self._retries):
                 delay = min(1.0 * (2 ** attempt), 10.0)
                 time.sleep(delay)
                 return self._request(method, url, json_body, attempt + 1)
-            raise _unanswered(f"Request timed out after {self._timeout}s", method, url)
+            raise _unanswered(f"Request timed out after {timeout}s", method, url)
         except httpx.HTTPError as exc:
             raise _unanswered(str(exc), method, url)
 
@@ -194,14 +206,14 @@ class AsyncHttpClient:
         self,
         base_url: str,
         api_key: str,
-        timeout: float = DEFAULT_TIMEOUT,
+        timeout: Optional[float] = None,
         retries: Optional[int] = None,
     ) -> None:
         self._base_url = base_url
         self._api_key = api_key
         self._timeout = timeout
         self._retries = retries
-        self._client = httpx.AsyncClient(timeout=timeout)
+        self._client = httpx.AsyncClient()
 
     def _headers(self) -> Dict[str, str]:
         return {
@@ -236,19 +248,21 @@ class AsyncHttpClient:
         json_body: Optional[Any] = None,
         attempt: int = 0,
     ) -> Any:
+        timeout = _timeout_for(method, url, self._timeout)
         try:
             response = await self._client.request(
                 method,
                 url,
                 json=json_body,
                 headers=self._headers(),
+                timeout=timeout,
             )
         except httpx.TimeoutException:
             if attempt < _retries_for(method, url, self._retries):
                 delay = min(1.0 * (2 ** attempt), 10.0)
                 await asyncio.sleep(delay)
                 return await self._request(method, url, json_body, attempt + 1)
-            raise _unanswered(f"Request timed out after {self._timeout}s", method, url)
+            raise _unanswered(f"Request timed out after {timeout}s", method, url)
         except httpx.HTTPError as exc:
             raise _unanswered(str(exc), method, url)
 

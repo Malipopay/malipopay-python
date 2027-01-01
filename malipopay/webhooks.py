@@ -73,8 +73,10 @@ class Webhooks:
             secret: Optional override for the webhook secret.
 
         Returns:
-            Parsed webhook event dictionary with ``type``, ``data``,
-            ``timestamp``, and optionally ``reference`` keys.
+            The message as a dictionary, with every field at the top level:
+            ``event`` (what happened, such as ``payment.confirmed``),
+            ``reference``, ``amount``, ``status`` and more. See
+            :class:`malipopay.types.WebhookEvent`.
 
         Raises:
             MalipopayError: If verification fails or the payload is not valid JSON.

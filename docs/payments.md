@@ -122,7 +122,7 @@ Instead of polling, configure a webhook endpoint to receive real-time notificati
 
 1. Call `payments.collect()` -- returns immediately with `PENDING` status
 2. Return a "payment initiated" response to your frontend
-3. Receive a `payment.completed` or `payment.failed` webhook
+3. Receive a `payment.confirmed` or `payment.failed` webhook
 4. Update your order/invoice status accordingly
 
 ## Payment Links
@@ -162,8 +162,8 @@ payments = client.payments.list()
 ```python
 payments = client.payments.list({
     "status": "SUCCESSFUL",
-    "from": "2024-01-01",
-    "to": "2024-01-31",
+    "dateFrom": "2024-01-01",
+    "dateTo": "2024-01-31",  # included
     "page": 1,
     "limit": 50,
 })
@@ -173,7 +173,7 @@ payments = client.payments.list({
 
 ```python
 results = client.payments.search({
-    "query": "INV-2024",
+    "customerReference": "ORDER-5678",  # your own reference
     "status": "SUCCESSFUL",
 })
 ```

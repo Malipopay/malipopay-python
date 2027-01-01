@@ -49,7 +49,7 @@ asyncio.run(main())
 client = Malipopay(
     "your-api-key",
     environment="uat",           # "production" (default) or "uat"
-    timeout=30.0,                # Request timeout in seconds (default: 30)
+    timeout=65.0,                # For every call, in seconds. Default: 30 for reads, 65 for payments
     webhook_secret="whsec_...",  # For webhook signature verification
 )
 ```
@@ -81,8 +81,8 @@ status = client.payments.verify("PAY-abc123")
 # Search payments
 results = client.payments.search({
     "status": "SUCCESSFUL",
-    "from": "2026-01-01",
-    "to": "2026-03-31",
+    "dateFrom": "2026-01-01",
+    "dateTo": "2026-03-31",  # included
 })
 
 # Create payment link
@@ -148,7 +148,8 @@ product = client.products.create({
 ```python
 transactions = client.transactions.list()
 tx = client.transactions.get("tx-id")
-search = client.transactions.search({"status": "COMPLETED"})
+found = client.transactions.search({"query": "ML00001"})  # text only
+march = client.transactions.paginate({"dateFrom": "2026-03-01", "dateTo": "2026-03-31"})
 ```
 
 ### Account
@@ -157,6 +158,8 @@ search = client.transactions.search({"status": "COMPLETED"})
 balance = client.account.transactions()
 reconciliation = client.account.reconciliation()
 ```
+
+The account calls take no filters: they return the whole report. `account.search_transactions` and `account.search_reconciliation` do not work yet. Use `transactions.search` and `account.get_reconciliation(reference)` instead.
 
 ### SMS
 
@@ -197,10 +200,10 @@ event = client.webhooks.construct_event(
     signature=request.headers["x-malipopay-signature"],  # signature header
 )
 
-if event["type"] == "payment.completed":
-    print("Payment completed:", event["data"])
-elif event["type"] == "payment.failed":
-    print("Payment failed:", event["data"])
+if event["event"] == "payment.confirmed":
+    print("Paid:", event["reference"], event["amount"], event["status"])
+elif event["event"] == "payment.failed":
+    print("Not paid:", event["reference"], event["message"])
 ```
 
 ### Flask Example
@@ -219,7 +222,7 @@ def handle_webhook():
             payload=request.get_data(as_text=True),
             signature=request.headers.get("x-malipopay-signature", ""),
         )
-        print(f"Event: {event['type']}")
+        print(f"Event: {event['event']}, {event['reference']}")
         return {"received": True}
     except MalipopayError as e:
         return {"error": str(e)}, 400

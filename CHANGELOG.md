@@ -7,6 +7,24 @@
 - **A payment is now sent once.** Before, when Malipopay answered with an error or too late, the SDK sent the same payment up to two more times by itself. Each time could make another payment and put another prompt on the customer's phone. Now every call that creates, sends or changes something is sent once. Lists, searches and status checks are still repeated. This is true for `Malipopay` and `AsyncMalipopay`.
 - `retries` no longer applies to payments; nothing to remove from your code. It sets how often a read is repeated, and nothing else. Our old examples showed it on clients that take payments, where every repeat could be a second payment.
 - When a payment call gets no answer, the error now says that the payment may exist and that you should check its status by reference before trying again. The error is still a `ConnectionError`.
+- **A payment waits 65 seconds for an answer, and a read 30.** Our server gives up after 60 seconds, so 30 was too short to hear what happened to a payment. A `timeout` you set yourself still applies to every call.
+
+### Fixed
+
+- **Webhooks: the event's name is in `event`, and every field is at the top level.** The guide described a message that Malipopay never sent, with the details in `data` and names such as `payment.completed`. Code written from that guide never saw a payment. Read `event["event"]`, `event["reference"]`, `event["amount"]` and `event["status"]`. The names are `payment.confirmed`, `payment.failed`, `payment.refunded`, `payout.approved`, `payout.confirmed`, `payout.failed` and a few more in the [guide](docs/webhooks.md#event-types). An event this version does not know is handed to you too. The signature check has not changed.
+- **The SMS calls work.** They went to an address the server does not have, so every one of them failed.
+- **Date filters work.** The server ignored the names we sent, so a list for one month held every month, and totals made from it were wrong. The SDK now sends `dateFrom` and `dateTo`. You can still write `from` and `to`, or `from_date` and `to_date`.
+- **`page` works.** The server starts a list at a row number and does not look at `page`, so page 2 was page 1 again. The SDK now works out the row.
+- `payments.report` accepts `from_date` and `to_date`, as its type said.
+- `transactions.tariffs` takes the amount, provider, category and network that the server asks for. Without them it always failed.
+
+### Removed from the types
+
+- `query` on `PaymentSearchParams`, and `type` and `status` on `TransactionSearchParams`. The server never read them. Search payments by `reference`, `customerReference`, `phone` or `fullName`, and use `transactions.paginate` to filter transactions.
+
+### Not working yet
+
+- `account.search_transactions` and `account.search_reconciliation`. Use `transactions.search` and `account.get_reconciliation`.
 
 ### Guides
 

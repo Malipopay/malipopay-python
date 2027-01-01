@@ -7,7 +7,7 @@ They are compatible with Python 3.8+ via ``typing_extensions``.
 from __future__ import annotations
 
 import sys
-from typing import Any, Dict, List, Sequence
+from typing import Any, Dict, List, Optional, Sequence
 
 if sys.version_info >= (3, 8):
     from typing import Literal, TypedDict
@@ -59,8 +59,6 @@ class PaginationParams(TypedDict, total=False):
 
 class SearchParams(PaginationParams, total=False):
     query: str
-    from_date: str  # mapped to "from" in requests
-    to_date: str  # mapped to "to" in requests
 
 
 # ---------------------------------------------------------------------------
@@ -162,10 +160,14 @@ class PaymentResponse(TypedDict, total=False):
 
 
 class PaymentSearchParams(TypedDict, total=False):
-    query: str
+    reference: str
+    customerReference: str
     status: PaymentStatus
-    from_date: str  # mapped to "from"
-    to_date: str  # mapped to "to"
+    mode: PaymentMode
+    phone: str
+    fullName: str
+    dateFrom: str  # first day, like 2027-01-01
+    dateTo: str  # last day, included
     page: int
     limit: int
 
@@ -200,7 +202,11 @@ class CustomerResponse(TypedDict, total=False):
 
 
 class CustomerSearchParams(TypedDict, total=False):
-    query: str
+    query: str  # for search; a list does not read it
+    phoneNumber: str
+    email: str
+    dateFrom: str
+    dateTo: str
     page: int
     limit: int
 
@@ -312,11 +318,9 @@ class TransactionResponse(TypedDict, total=False):
 
 
 class TransactionSearchParams(TypedDict, total=False):
+    """A text search only. To filter by date or type, use transactions.paginate."""
+
     query: str
-    type: TransactionType
-    status: TransactionStatus
-    from_date: str  # mapped to "from"
-    to_date: str  # mapped to "to"
     page: int
     limit: int
 
@@ -359,24 +363,43 @@ class SmsResponse(TypedDict, total=False):
 # ---------------------------------------------------------------------------
 
 WebhookEventType = Literal[
-    "payment.initiated",
-    "payment.completed",
+    "payment.confirmed",
     "payment.failed",
-    "payment.reversed",
-    "collection.completed",
-    "collection.failed",
-    "disbursement.completed",
-    "disbursement.failed",
+    "payment.refunded",
+    "payout.approved",
+    "payout.confirmed",
+    "payout.failed",
+    "deposit.received",
+    "invoice.created",
+    "invoice.updated",
     "invoice.paid",
-    "invoice.overdue",
+    "invoice.cancelled",
+    "sms.delivered",
+    "sms.failed",
 ]
 
 
 class WebhookEvent(TypedDict, total=False):
-    type: str
-    data: Dict[str, Any]
-    timestamp: str
+    """One message from Malipopay. Every field is at the top level."""
+
+    event: str  # a WebhookEventType, or a newer name this version does not know
     reference: str
+    customerReference: Optional[str]
+    status: str
+    amount: int  # what was paid, sent or refunded; 0 when nothing was
+    type: str  # the kind of payment, such as CHARGE or PAYOUT; not the event
+    merchantAccountId: str
+    customer: Optional[Dict[str, Any]]
+    transactionId: str
+    timestamp: str  # yyyymmddHHMMss
+    service: str
+    message: str
+    code: int
+    channel: str  # money in only: CARD, MOBILE, BANK or MIXED
+    collections: List[Dict[str, Any]]
+    invoice: Dict[str, Any]
+    deposit: Dict[str, Any]
+    payloadSignature: str  # an older signature; use the header
 
 
 # ---------------------------------------------------------------------------

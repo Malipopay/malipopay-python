@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from .http_client import BASE_URLS, DEFAULT_TIMEOUT, AsyncHttpClient, HttpClient
+from .http_client import BASE_URLS, AsyncHttpClient, HttpClient
 from .resources.account import Account, AsyncAccount
 from .resources.customers import AsyncCustomers, Customers
 from .resources.invoices import AsyncInvoices, Invoices
@@ -22,6 +22,9 @@ class Malipopay:
     ``retries`` is how often a read is repeated (default 2). It is for reads only:
     a payment, and every other call that creates, sends or changes something, is
     sent once whatever you set.
+
+    ``timeout`` is in seconds and applies to every call. Left out, a read waits 30
+    seconds, and everything that is sent once waits 65.
 
     Usage::
 
@@ -41,7 +44,7 @@ class Malipopay:
         *,
         environment: str = "production",
         base_url: Optional[str] = None,
-        timeout: float = DEFAULT_TIMEOUT,
+        timeout: Optional[float] = None,
         retries: Optional[int] = None,
         webhook_secret: Optional[str] = None,
     ) -> None:
@@ -87,6 +90,9 @@ class AsyncMalipopay:
     a payment, and every other call that creates, sends or changes something, is
     sent once whatever you set.
 
+    ``timeout`` is in seconds and applies to every call. Left out, a read waits 30
+    seconds, and everything that is sent once waits 65.
+
     Usage::
 
         import asyncio
@@ -110,7 +116,7 @@ class AsyncMalipopay:
         *,
         environment: str = "production",
         base_url: Optional[str] = None,
-        timeout: float = DEFAULT_TIMEOUT,
+        timeout: Optional[float] = None,
         retries: Optional[int] = None,
         webhook_secret: Optional[str] = None,
     ) -> None:

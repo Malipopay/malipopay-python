@@ -23,28 +23,27 @@ def handle_webhook():
         print(f"Webhook error: {e.message}")
         return jsonify({"error": str(e)}), 400
 
-    event_type = event["type"]
-    data = event["data"]
+    name = event["event"]
+    reference = event["reference"]
 
-    if event_type == "payment.completed":
-        print(f"Payment completed: {data.get('reference')}")
-        # Update your order status, send receipt, etc.
+    if name == "payment.confirmed":
+        # status is PARTIAL when only part of the amount has arrived.
+        print(f"Paid: {reference}, {event['amount']}, {event['status']}")
 
-    elif event_type == "payment.failed":
-        print(f"Payment failed: {data.get('reference')}")
-        # Notify customer, retry, etc.
+    elif name == "payment.failed":
+        print(f"Not paid: {reference}. {event['message']}")
 
-    elif event_type == "collection.completed":
-        print(f"Collection completed: {data.get('reference')}")
+    elif name == "payment.refunded":
+        print(f"Refunded: {reference}, {event['amount']}")
 
-    elif event_type == "disbursement.completed":
-        print(f"Disbursement completed: {data.get('reference')}")
+    elif name == "payout.confirmed":
+        print(f"Payout arrived: {reference}")
 
-    elif event_type == "invoice.paid":
-        print(f"Invoice paid: {data.get('reference')}")
+    elif name == "payout.failed":
+        print(f"Payout failed: {reference}. {event['message']}")
 
     else:
-        print(f"Unhandled event type: {event_type}")
+        print(f"Nothing to do for {name}: {reference}")
 
     return jsonify({"received": True})
 

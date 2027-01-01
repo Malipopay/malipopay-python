@@ -152,12 +152,11 @@ def schedule_invoice_reminder(client, phones, invoice_ref, amount, due_date):
 ### Post-Collection Confirmation (in Webhook Handler)
 
 ```python
-def on_payment_completed(client, event):
-    data = event["data"]
+def on_payment_confirmed(client, event):
     client.sms.send({
         "sender": "MYSHOP",
-        "phoneNumber": data["phoneNumber"],
-        "message": f"Confirmed: TZS {data['amount']:,} received for \"{data['description']}\". Ref: {event['reference']}. Thank you!",
+        "phoneNumber": event["customer"]["phoneNumber"],
+        "message": f"Confirmed: TZS {event['amount']:,} received. Ref: {event['reference']}. Thank you!",
     })
 ```
 

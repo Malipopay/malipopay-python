@@ -92,7 +92,7 @@ except MalipopayError as e:
 
 ## When a Payment Call Gets No Clear Answer
 
-A `ConnectionError` (timeout or lost connection) or an `ApiError` (5xx) does not mean the payment failed. Malipopay may have created it and sent the prompt. Sending it again can make a second payment, so look first:
+A `ConnectionError` (timeout or lost connection) or an `ApiError` (5xx, such as a `504`) means "not known". It does not mean that the payment failed: Malipopay may have created it and sent the prompt. Read the payment by its reference, and never send it again:
 
 ```python
 # Your own reference, saved before you call. It is how you find the payment again.
@@ -106,10 +106,10 @@ try:
         "phoneNumber": "255712345678",
     })
 except (ConnectionError, ApiError):
-    # No clear answer. Look before sending again.
+    # No clear answer. Look it up.
     found = client.payments.search({"customerReference": reference})
     # A payment is there (found["docs"] is not empty): follow its status. Do not collect again.
-    # Nothing is there: wait a minute, look once more, then send it again.
+    # Nothing is there yet: look again in a few minutes. Do not send it again.
 ```
 
 `ConnectionError` here is the one you import from `malipopay`, not the Python built-in.
@@ -118,6 +118,8 @@ Two things make this work:
 
 - **Send your own `reference` with every payment**, unique for each order, and save it before the call. Malipopay stores it as `customerReference`. It is a label for finding the payment; it does not stop a second one.
 - **Check the status before you act.** A payment that is still pending can be paid at any moment.
+
+If nothing has appeared after 10 minutes, let a person check the payments in your dashboard before anyone starts a new one.
 
 For a payout, look at its status before you approve or send it again.
 

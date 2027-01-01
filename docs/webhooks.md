@@ -5,7 +5,7 @@ When you initiate a mobile money collection, the payment does not complete immed
 ## How It Works
 
 1. You register a webhook URL in your Malipopay dashboard.
-2. When an event occurs (payment completed, invoice paid, etc.), Malipopay sends an HTTP POST to your URL with a JSON payload.
+2. When an event occurs (payment confirmed, invoice paid, etc.), Malipopay sends an HTTP POST to your URL with a JSON payload.
 3. Your server verifies the signature, processes the event, and responds with a `200` status.
 
 ## Setting Up Your Webhook URL
@@ -53,43 +53,39 @@ def handle_webhook():
         print(f"Webhook verification failed: {e}")
         return jsonify({"error": "Invalid signature"}), 400
 
-    # 3. Respond 200 immediately
-    print(f"Received event: {event['type']}, ref: {event.get('reference')}")
+    # 3. Act on it, and answer within 30 seconds
+    print(f"Received event: {event['event']}, ref: {event['reference']}")
 
-    # 4. Process the event
     handle_event(event)
 
     return jsonify({"received": True}), 200
 
 
 def handle_event(event):
-    event_type = event["type"]
-    data = event["data"]
+    name = event["event"]
+    order = event["customerReference"]  # the reference you sent with the payment
 
-    if event_type == "payment.completed":
-        # Update order status in your database
-        update_order(event["reference"], status="paid", amount=data["amount"])
+    if name == "payment.confirmed":
+        if event["status"] == "PARTIAL":
+            print(f"{order}: {event['amount']} so far, the rest is still to come")
+        else:
+            print(f"{order}: paid {event['amount']}")  # mark the order as paid
 
-    elif event_type == "payment.failed":
-        update_order(event["reference"], status="failed")
+    elif name == "payment.failed":
+        print(f"{order}: not paid. {event['message']}")
 
-    elif event_type == "collection.completed":
-        credit_merchant_account(event["reference"], data)
+    elif name == "payment.refunded":
+        print(f"{order}: {event['amount']} refunded")
 
-    elif event_type == "disbursement.completed":
-        mark_payout_complete(event["reference"])
+    elif name == "payout.confirmed":
+        print(f"{order}: the payout arrived")
 
-    elif event_type == "disbursement.failed":
-        queue_payout_retry(event["reference"])
-
-    elif event_type == "invoice.paid":
-        close_invoice(data["invoiceId"])
-
-    elif event_type == "invoice.overdue":
-        send_payment_reminder(data["invoiceId"])
+    elif name == "payout.failed":
+        # Look at the payout before anyone sends it again.
+        print(f"{order}: the payout failed. {event['message']}")
 
     else:
-        print(f"Unhandled event type: {event_type}")
+        print(f"Nothing to do for {name}")
 
 
 if __name__ == "__main__":
@@ -100,7 +96,6 @@ if __name__ == "__main__":
 
 ```python
 # views.py
-import json
 import os
 
 from django.http import JsonResponse
@@ -125,24 +120,19 @@ def malipopay_webhook(request):
     # 2. Verify and parse
     try:
         event = client.webhooks.construct_event(payload, signature)
-    except MalipopayError as e:
+    except MalipopayError:
         return JsonResponse({"error": "Invalid signature"}, status=400)
 
-    # 3. Process the event
-    event_type = event["type"]
-    reference = event.get("reference")
+    # 3. Act on it
+    print(f"{event['event']} for {event['reference']}")
 
-    if event_type == "payment.completed":
-        from orders.models import Order
-        Order.objects.filter(payment_reference=reference).update(status="paid")
+    if event["event"] == "payment.confirmed" and event["status"] != "PARTIAL":
+        # Order.objects.filter(number=event["customerReference"]).update(status="paid")
+        pass
 
-    elif event_type == "payment.failed":
-        from orders.models import Order
-        Order.objects.filter(payment_reference=reference).update(status="failed")
-
-    elif event_type == "invoice.paid":
-        from invoices.models import Invoice
-        Invoice.objects.filter(malipopay_id=event["data"]["invoiceId"]).update(status="paid")
+    elif event["event"] == "payment.failed":
+        # Order.objects.filter(number=event["customerReference"]).update(status="failed")
+        pass
 
     return JsonResponse({"received": True})
 ```
@@ -182,63 +172,103 @@ async def handle_webhook(request: Request):
     except MalipopayError:
         raise HTTPException(status_code=400, detail="Invalid signature")
 
-    # Process the event
-    if event["type"] == "payment.completed":
-        await process_payment_success(event["reference"], event["data"])
+    # Act on it
+    if event["event"] == "payment.confirmed":
+        print(f"Paid: {event['reference']}, {event['amount']}, {event['status']}")
 
     return {"received": True}
 ```
 
 ## Event Types
 
-| Event Type                 | Trigger                                       |
-| -------------------------- | --------------------------------------------- |
-| `payment.completed`        | A payment (collection or disbursement) succeeds |
-| `payment.failed`           | A payment fails (timeout, rejected, insufficient funds) |
-| `collection.completed`     | A mobile money collection succeeds             |
-| `collection.failed`        | A mobile money collection fails                |
-| `disbursement.completed`   | A disbursement to mobile/bank succeeds         |
-| `disbursement.failed`      | A disbursement fails                           |
-| `invoice.paid`             | An invoice is fully paid                       |
-| `invoice.overdue`          | An invoice passes its due date without payment |
+The name is in `event`:
 
-### Event Payload Structure
+| Event | When |
+| --- | --- |
+| `payment.confirmed` | Money arrived. `status` is `SUCCESSFUL` or `PAID`, or `PARTIAL` when only part of the amount has arrived |
+| `payment.failed` | A collection failed, was rejected, was cancelled or expired |
+| `payment.refunded` | A collection was refunded or reversed |
+| `payout.approved` | A payout was approved. The money has not arrived yet |
+| `payout.confirmed` | A payout arrived |
+| `payout.failed` | A payout failed |
+| `deposit.received` | You added money to your own wallet at a bank. It belongs to no order |
+| `invoice.created`, `invoice.updated`, `invoice.paid`, `invoice.cancelled` | An invoice changed. The details are in `invoice` |
+| `sms.delivered`, `sms.failed` | An SMS was delivered, or was not |
+
+Nothing is sent while a payment is still waiting or being processed.
+
+### What a message looks like
+
+All fields are at the top level. There is no `data` field.
 
 ```json
 {
-  "type": "payment.completed",
-  "reference": "MPP-abc123def456",
-  "timestamp": "2024-06-15T10:30:00.000Z",
-  "data": {
-    "amount": 45000,
-    "currency": "TZS",
-    "phoneNumber": "255712345678",
-    "status": "COMPLETED",
-    "provider": "MPESA",
-    "description": "Order #5678 - 2x Kilimanjaro T-Shirts"
-  }
+  "timestamp": "20270101091530",
+  "reference": "ML00001",
+  "customerReference": "ORDER-1001",
+  "amount": 45000,
+  "merchantAccountId": "DUKA LA ASHA",
+  "status": "SUCCESSFUL",
+  "type": "CHARGE",
+  "customer": {
+    "firstname": "Asha",
+    "lastname": "Juma",
+    "phoneNumber": "255700000001",
+    "mno": "Vodacom"
+  },
+  "transactionId": "MP270101000001",
+  "payloadSignature": "de2e4295896f7563046781e041bf8b7ecfd8bbc6808f4366d832f43100e77317",
+  "event": "payment.confirmed",
+  "service": "Collection",
+  "message": "The payment was received.",
+  "code": 91000,
+  "channel": "MOBILE",
+  "collections": [
+    {
+      "channel": "MOBILE",
+      "amount": 45000,
+      "provider": "Vodacom"
+    }
+  ]
 }
 ```
+
+| Field | What it is |
+| --- | --- |
+| `event` | What happened. Use this to decide what to do |
+| `reference` | Malipopay's reference for the payment |
+| `customerReference` | Your own reference, when you sent one |
+| `status` | The payment's status |
+| `amount` | What was paid, sent or refunded. `0` when nothing was paid |
+| `type` | The kind of payment, such as `CHARGE` (money in) or `PAYOUT` (money out). It is not the event |
+| `message` | One sentence you can show to a person |
+| `code` | The outcome as a number, the same for every network. `91051` means that the customer cancelled |
+| `channel`, `collections` | Money in only: how it was paid |
+
+Before you hand over goods, compare `amount` with what the order costs. A `PARTIAL` payment also sends `payment.confirmed`.
+
+### If you used version 1.1.0 or older
+
+The old guide told you to read `event["type"]` and `event["data"]`, and to look for names such as `payment.completed`. Malipopay never sent those, so that code never saw a payment. Read `event["event"]` instead, and take `reference`, `amount` and `status` from the event itself.
 
 ## Best Practices
 
 ### Respond 200 Immediately
 
-Malipopay expects a `200` response within 15 seconds. If your endpoint does not respond in time, the delivery is considered failed and will be retried. Do your heavy processing **after** sending the response.
+Malipopay waits 30 seconds for a `2xx` answer. Without one, it sends the same message again, up to 5 times in all: after 1 minute, 5 minutes, 15 minutes and 1 hour. If your work can take longer than that, put it in a queue and answer at once.
 
-### Idempotency
+### Handle the Same Message Twice
 
-Malipopay may deliver the same event more than once (due to retries or network issues). Use the `reference` field as an idempotency key:
+The same message can arrive more than once. Look at what you already stored before you act. Use `reference`, `event` and `amount` together: one payment can be paid in parts, or confirmed and refunded later, and every message carries the same reference.
 
 ```python
-def handle_payment_completed(reference, data):
-    # Check if already processed
-    order = db.orders.find_by_reference(reference)
-    if order and order.status == "paid":
-        return  # Already handled, skip
+def handle_once(event):
+    key = f"{event['reference']}:{event['event']}:{event['amount']}"
+    if db.webhooks.exists(key):
+        return  # already done
 
-    db.orders.update(reference, status="paid", amount=data["amount"])
-    send_receipt_email(order.customer_email, reference)
+    db.webhooks.save(key)
+    handle_event(event)
 ```
 
 ### Always Verify Signatures
@@ -247,7 +277,7 @@ Never skip signature verification, even in development. The `construct_event` me
 
 ### Handle Unknown Event Types
 
-New event types may be added in the future. Always include an `else` branch that logs the event without crashing.
+New events may be added. The SDK hands them to you with their name in `event`, also when this version does not know them. Always include an `else` branch that logs the event without crashing.
 
 ## Testing Webhooks Locally
 

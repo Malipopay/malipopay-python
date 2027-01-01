@@ -16,6 +16,7 @@ class Account:
         return self._http.get("/api/v1/account/allTransaction", params)
 
     def search_transactions(self, params: Dict[str, Any]) -> Any:
+        """Does not work yet. Use ``transactions.search``."""
         return self._http.get("/api/v1/account/transaction/search", params)
 
     def get_transaction(self, id: str) -> Any:
@@ -25,6 +26,7 @@ class Account:
         return self._http.get("/api/v1/account/reconciliation", params)
 
     def search_reconciliation(self, params: Dict[str, Any]) -> Any:
+        """Does not work yet. Use ``get_reconciliation``."""
         return self._http.get("/api/v1/account/reconciliation/search", params)
 
     def get_reconciliation(self, reference: str) -> Any:
@@ -53,6 +55,7 @@ class AsyncAccount:
         return await self._http.get("/api/v1/account/allTransaction", params)
 
     async def search_transactions(self, params: Dict[str, Any]) -> Any:
+        """Does not work yet. Use ``transactions.search``."""
         return await self._http.get("/api/v1/account/transaction/search", params)
 
     async def get_transaction(self, id: str) -> Any:
@@ -62,6 +65,7 @@ class AsyncAccount:
         return await self._http.get("/api/v1/account/reconciliation", params)
 
     async def search_reconciliation(self, params: Dict[str, Any]) -> Any:
+        """Does not work yet. Use ``get_reconciliation``."""
         return await self._http.get("/api/v1/account/reconciliation/search", params)
 
     async def get_reconciliation(self, reference: str) -> Any:

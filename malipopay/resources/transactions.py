@@ -5,6 +5,8 @@ from __future__ import annotations
 from typing import Any, Dict, Optional
 from urllib.parse import quote
 
+from ..filters import with_dates, with_skip
+
 
 class Transactions:
     """Query transactions, search, paginate, and view tariffs."""
@@ -19,13 +21,14 @@ class Transactions:
         return self._http.get(f"/api/v1/transactions/{quote(id, safe='')}")
 
     def search(self, params: Dict[str, Any]) -> Any:
-        return self._http.get("/api/v1/transactions/search", params)
+        return self._http.get("/api/v1/transactions/search", with_skip(params))
 
     def paginate(self, params: Optional[Dict[str, Any]] = None) -> Any:
-        return self._http.get("/api/v1/transactions/pagination", params)
+        return self._http.get("/api/v1/transactions/pagination", with_dates(params))
 
-    def tariffs(self) -> Any:
-        return self._http.get("/api/v1/transactions/tariffs")
+    def tariffs(self, params: Optional[Dict[str, Any]] = None) -> Any:
+        """The fee for ``amount``, ``provider``, ``category`` (C2B or B2C) and ``network`` (on or off)."""
+        return self._http.get("/api/v1/transactions/tariffs", params)
 
 
 class AsyncTransactions:
@@ -41,10 +44,11 @@ class AsyncTransactions:
         return await self._http.get(f"/api/v1/transactions/{quote(id, safe='')}")
 
     async def search(self, params: Dict[str, Any]) -> Any:
-        return await self._http.get("/api/v1/transactions/search", params)
+        return await self._http.get("/api/v1/transactions/search", with_skip(params))
 
     async def paginate(self, params: Optional[Dict[str, Any]] = None) -> Any:
-        return await self._http.get("/api/v1/transactions/pagination", params)
+        return await self._http.get("/api/v1/transactions/pagination", with_dates(params))
 
-    async def tariffs(self) -> Any:
-        return await self._http.get("/api/v1/transactions/tariffs")
+    async def tariffs(self, params: Optional[Dict[str, Any]] = None) -> Any:
+        """The fee for ``amount``, ``provider``, ``category`` (C2B or B2C) and ``network`` (on or off)."""
+        return await self._http.get("/api/v1/transactions/tariffs", params)
