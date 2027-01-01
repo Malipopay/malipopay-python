@@ -49,113 +49,127 @@ asyncio.run(main())
 client = Malipopay(
     "your-api-key",
     environment="uat",           # "production" (default) or "uat"
-    timeout=30.0,                # Request timeout in seconds (default: 30)
-    retries=2,                   # Auto-retry on 5xx/429 (default: 2)
+    timeout=65.0,                # For every call, in seconds. Default: 30 for reads, 65 for payments
     webhook_secret="whsec_...",  # For webhook signature verification
 )
 ```
+
+Reads (lists, searches, status checks) are repeated twice by themselves after a 429, a 5xx or a timeout, and a payment is always sent once, whatever you set. `retries` changes the number for reads only. See [Configuration](docs/configuration.md#retries).
 
 ## Usage
 
 ### Payments
 
 ```python
-# Collect payment
+# Collect from a phone
 payment = client.payments.collect({
     "description": "Order #1234",
     "amount": 10000,
     "phoneNumber": "255712345678",
+    "reference": "ORDER-1234",  # your own, so you can find the payment again
 })
 
-# Disburse funds
-payout = client.payments.disburse({
-    "description": "Salary payment",
-    "amount": 50000,
-    "phoneNumber": "255712345678",
-})
+# What is the payment's status?
+status = client.payments.verify("ML00001")
 
-# Verify payment status
-status = client.payments.verify("PAY-abc123")
+# Find it by your own reference
+found = client.payments.search({"customerReference": "ORDER-1234"})
 
-# Search payments
-results = client.payments.search({
-    "status": "COMPLETED",
-    "from": "2026-01-01",
-    "to": "2026-03-31",
-})
-
-# Create payment link
-link = client.payments.create_link({
-    "amount": 25000,
-    "phoneNumber": "255712345678",
-})
+# A page where the customer pays
+link = client.payments.create_link({"amount": 25000, "phoneNumber": "255712345678"})
 ```
+
+Amounts are whole shillings. Every field is in the [payments guide](docs/payments.md).
 
 ### Customers
 
 ```python
-# Create customer
-customer = client.customers.create({
-    "phoneNumber": "255712345678",
-    "firstname": "John",
-    "lastname": "Doe",
-    "email": "john@example.com",
-})
+# The name the network has for a number
+customer = client.customers.verify("255712345678")
 
-# Search customers
-customers = client.customers.search({"query": "John"})
-
-# Verify customer
-verified = client.customers.verify("255712345678")
+# A customer you have
+known = client.customers.get_by_phone("255712345678")
 ```
+
+A customer is saved by itself when you collect from a number or make an invoice for one.
 
 ### Invoices
 
 ```python
-# Create invoice
 invoice = client.invoices.create({
-    "customer": "customer-id",
+    "type": "INVOICE",
+    "customer": {
+        "firstname": "John",
+        "lastname": "Doe",
+        "phoneNumber": "255712345678",
+    },
     "items": [
-        {"description": "Web Development", "quantity": 1, "unitPrice": 500000},
+        {"name": "Web development", "description": "Web development", "quantity": 1, "unit_price": 500000, "tax_code": 1},
     ],
-    "dueDate": "2026-05-01",
-    "currency": "TZS",
-    "taxRate": 18,
+    "due_date": "2027-05-01",
 })
 
-# Record payment against invoice
+# Cash, or a transfer that did not come through Malipopay
 client.invoices.record_payment({
-    "invoiceId": "invoice-id",
+    "invoice_no": "INV-0042",
     "amount": 500000,
-    "reference": "PAY-abc123",
+    "channel": "CASH",
 })
 ```
 
-### Products
+Every field is in the [invoice guide](docs/invoices.md).
+
+### Products and tariffs
 
 ```python
-product = client.products.create({
-    "name": "Monthly Subscription",
-    "price": 25000,
-    "currency": "TZS",
-    "category": "subscription",
+products = client.products.list()
+product = client.products.get("64a1b2c3d4e5f6a7b8c9d0e1")
+
+# What a payment of this size costs
+tariffs = client.transactions.tariffs({
+    "amount": 50000,
+    "provider": "Vodacom",
+    "category": "C2B",
+    "network": "on",
 })
-```
-
-### Transactions
-
-```python
-transactions = client.transactions.list()
-tx = client.transactions.get("tx-id")
-search = client.transactions.search({"status": "COMPLETED"})
 ```
 
 ### Account
 
 ```python
-balance = client.account.transactions()
 reconciliation = client.account.reconciliation()
+one = client.account.get_reconciliation("ML00001")
 ```
+
+These calls take no filters: they return the whole report. `account.search_reconciliation` does not work yet: use `account.get_reconciliation(reference)`.
+
+### Calls that need a dashboard sign-in
+
+These calls are in the SDK, but the server answers an API key with an error. They need a dashboard sign-in and are not open to API keys yet. Use the [dashboard](https://app.malipopay.co.tz) for now.
+
+| Call | What it does |
+| --- | --- |
+| `payments.disburse` | Send money out |
+| `payments.approve` | Approve a payout |
+| `payments.confirm_approval` | Confirm an approval with its code |
+| `payments.dashboard` | Totals for the dashboard |
+| `payments.report` | The payment report |
+| `customers.create` | Add a customer |
+| `customers.list` | List your customers |
+| `customers.search` | Search your customers |
+| `invoices.update` | Change an invoice |
+| `invoices.approve_draft` | Turn a draft into an invoice |
+| `invoices.next_invoice_no` | The next invoice number |
+| `invoices.dashboard` | Invoice totals |
+| `products.create` | Add a product |
+| `products.update` | Change a product |
+| `transactions.list` | List transactions |
+| `transactions.get` | One transaction |
+| `transactions.search` | Search transactions |
+| `transactions.paginate` | Transactions of a period |
+| `account.transactions` | Account transactions |
+| `account.search_transactions` | Search account transactions |
+| `account.get_transaction` | One account transaction |
 
 ### SMS
 
@@ -196,10 +210,15 @@ event = client.webhooks.construct_event(
     signature=request.headers["x-malipopay-signature"],  # signature header
 )
 
-if event["type"] == "payment.completed":
-    print("Payment completed:", event["data"])
-elif event["type"] == "payment.failed":
-    print("Payment failed:", event["data"])
+if event["event"] == "payment.confirmed":
+    # Also comes for a part payment. order_total is yours: what the order costs in your own records.
+    total = order_total(event["customerReference"])
+    if event["status"] in ("SUCCESSFUL", "PAID") and total is not None and event["amount"] >= total:
+        print("Paid in full:", event["reference"], event["amount"])
+    else:
+        print("Not paid in full:", event["reference"], event["amount"], event["status"])
+elif event["event"] == "payment.failed":
+    print("Not paid:", event["reference"], event["message"])
 ```
 
 ### Flask Example
@@ -218,7 +237,7 @@ def handle_webhook():
             payload=request.get_data(as_text=True),
             signature=request.headers.get("x-malipopay-signature", ""),
         )
-        print(f"Event: {event['type']}")
+        print(f"Event: {event['event']}, {event['reference']}")
         return {"received": True}
     except MalipopayError as e:
         return {"error": str(e)}, 400
@@ -236,6 +255,8 @@ except AuthenticationError:
 except ValidationError as e:
     print(f"Validation failed: {e.message}")
 ```
+
+After a `ConnectionError` or a 5xx on a payment call, the payment may exist. Check its status by reference before you send it again: see [Error handling](docs/error-handling.md#when-a-payment-call-gets-no-clear-answer).
 
 Error types: `AuthenticationError` (401), `PermissionError` (403), `NotFoundError` (404), `ValidationError` (422), `RateLimitError` (429), `ApiError` (5xx), `ConnectionError` (network).
 

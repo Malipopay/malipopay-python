@@ -116,7 +116,7 @@ UAT uses the same API surface but does not move real money. Use it freely during
 The SDK is organized around resource namespaces that mirror the Malipopay API:
 
 ```
-client.payments       # Collections, disbursements, payment links, verification
+client.payments       # Collections, payment links, status
 client.customers      # Customer management and lookup
 client.invoices       # Invoice creation, payment recording, approval
 client.products       # Product catalog
@@ -129,9 +129,9 @@ client.webhooks       # Webhook signature verification
 
 ## Next Steps
 
-- [Payments Guide](./payments.md) -- collect money via mobile money and disburse funds
-- [Customers Guide](./customers.md) -- manage your customer records
-- [Invoices Guide](./invoices.md) -- create and track invoices
+- [Payments Guide](./payments.md) -- collect money from a phone, and share payment links
+- [Customers Guide](./customers.md) -- check a number, and look a customer up
+- [Invoices Guide](./invoices.md) -- bill a customer, and record what they pay
 - [Webhooks Guide](./webhooks.md) -- receive real-time payment notifications
 - [Error Handling](./error-handling.md) -- handle API errors gracefully
 - [SMS Guide](./sms.md) -- send transactional and bulk SMS

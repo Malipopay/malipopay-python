@@ -34,7 +34,7 @@ __all__ = [
     "MaliPoPayError",
 ]
 
-__version__ = "1.1.0"
+__version__ = "1.2.0"
 
 # Backward-compatible aliases (deprecated, remove in v2.0.0)
 MaliPoPay = Malipopay  # deprecated

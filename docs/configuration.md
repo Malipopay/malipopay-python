@@ -17,8 +17,8 @@ client = Malipopay(api_key, **options)
 | `api_key`        | `str`   | *(required)*   | Your Malipopay API key (1st positional argument) |
 | `environment`    | `str`   | `"production"` | Which Malipopay environment to connect to       |
 | `base_url`       | `str`   | *(auto)*       | Custom base URL (overrides environment)         |
-| `timeout`        | `float` | `30.0`         | Request timeout in seconds                      |
-| `retries`        | `int`   | `2`            | Number of automatic retries on 429/5xx errors   |
+| `timeout`        | `float` | 30 for reads, 65 for the rest | How long to wait for an answer, in seconds |
+| `retries`        | `int`   | `2`            | How often a read is repeated. Payments are always sent once |
 | `webhook_secret` | `str`   | `None`         | Secret for webhook signature verification       |
 
 ## api_key (Required)
@@ -79,28 +79,38 @@ In most cases you should use `environment` instead of `base_url`.
 
 ## timeout
 
-Maximum time in seconds to wait for a response from the API. If a request takes longer, it raises a `ConnectionError`.
+How long to wait for an answer, in seconds. After that, the SDK raises a `ConnectionError`. Leave it out, and the SDK waits:
+
+- **30 seconds for a read**, such as `list`, `get`, `search` and `verify`.
+- **65 seconds for everything that is sent once**: a payment, a payout, a link, an invoice, an SMS. Our server itself gives up after 60 seconds and says so with a `504`. At 65 you still get that answer.
+
+A value you set applies to every call. Do not go under 65 on the client you use for payments:
 
 ```python
-# Increase timeout for slow networks
-client = Malipopay(os.environ["MALIPOPAY_API_KEY"], timeout=60.0)
+client = Malipopay(os.environ["MALIPOPAY_API_KEY"], timeout=90.0)  # for reads too
 ```
 
-The default of 30 seconds works well for most connections. Increase it if you are on a slow or unreliable network.
+**A timeout or a `504` on a payment means "not known".** It does not cancel the payment, and the customer may still get the prompt and pay. Read the payment by its reference, and never send it again: see [Error handling](./error-handling.md#when-a-payment-call-gets-no-clear-answer).
+
+An answer in time only confirms that the prompt was sent, not that the customer paid.
 
 ## retries
 
-Number of automatic retries when a request fails with a `429` (rate limit) or `5xx` (server error) status. The SDK uses exponential backoff between retries (1s, 2s, 4s, etc., capped at 10s).
+How often a read is repeated by itself. The default is 2, and `0` repeats nothing. Reads are `list`, `get`, `search` and `verify`.
+
+**This never applies to payments.** A payment, a payout, a link, `payments.retry`, an invoice, an SMS and every other call that creates, sends or changes something is sent once, whatever you set.
+
+A repeat happens after a `429`, a `5xx` or a timeout, and waits 1s, 2s, 4s and so on, up to 10s. Other errors (`401`, `403`, `404`, `422`) are never repeated.
+
+Do not repeat payment calls in your own code either. When an answer is lost, the payment may already exist. Each repeat can make another payment and put another prompt on your customer's phone. Your `reference` does not prevent this. What to do instead is in [Error handling](./error-handling.md#when-a-payment-call-gets-no-clear-answer).
+
+To repeat reads more often:
 
 ```python
-# Disable automatic retries
-client = Malipopay(os.environ["MALIPOPAY_API_KEY"], retries=0)
-
-# More retries for critical payment flows
 client = Malipopay(os.environ["MALIPOPAY_API_KEY"], retries=4)
 ```
 
-Retries only apply to `429` and `5xx` errors. Client errors (`401`, `403`, `404`, `422`) are never retried because the same request would produce the same error.
+Before version 1.2.0 the default of 2 applied to payments too. On an older version, set `retries=0` on the client you use for payments.
 
 ## webhook_secret
 
@@ -216,8 +226,7 @@ from malipopay import Malipopay
 client = Malipopay(
     os.environ["MALIPOPAY_API_KEY"],
     environment="production" if os.environ.get("APP_ENV") == "production" else "uat",
-    timeout=45.0,
-    retries=3,
+    timeout=90.0,
     webhook_secret=os.environ.get("MALIPOPAY_WEBHOOK_SECRET"),
 )
 ```
@@ -231,6 +240,6 @@ For type checking with mypy, no extra configuration is needed -- the types are i
 ## Next Steps
 
 - [Getting Started](./getting-started.md) -- install the SDK and make your first payment
-- [Payments](./payments.md) -- collect and disburse payments
+- [Payments](./payments.md) -- collect money and share payment links
 - [Webhooks](./webhooks.md) -- receive real-time payment notifications
 - [Error Handling](./error-handling.md) -- handle API errors

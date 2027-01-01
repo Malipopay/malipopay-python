@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from .http_client import BASE_URLS, DEFAULT_RETRIES, DEFAULT_TIMEOUT, AsyncHttpClient, HttpClient
+from .http_client import BASE_URLS, AsyncHttpClient, HttpClient
 from .resources.account import Account, AsyncAccount
 from .resources.customers import AsyncCustomers, Customers
 from .resources.invoices import AsyncInvoices, Invoices
@@ -18,6 +18,13 @@ from .webhooks import Webhooks
 
 class Malipopay:
     """Synchronous Malipopay API client.
+
+    ``retries`` is how often a read is repeated (default 2). It is for reads only:
+    a payment, and every other call that creates, sends or changes something, is
+    sent once whatever you set.
+
+    ``timeout`` is in seconds and applies to every call. Left out, a read waits 30
+    seconds, and everything that is sent once waits 65.
 
     Usage::
 
@@ -37,8 +44,8 @@ class Malipopay:
         *,
         environment: str = "production",
         base_url: Optional[str] = None,
-        timeout: float = DEFAULT_TIMEOUT,
-        retries: int = DEFAULT_RETRIES,
+        timeout: Optional[float] = None,
+        retries: Optional[int] = None,
         webhook_secret: Optional[str] = None,
     ) -> None:
         if not api_key:
@@ -79,6 +86,13 @@ class Malipopay:
 class AsyncMalipopay:
     """Asynchronous Malipopay API client.
 
+    ``retries`` is how often a read is repeated (default 2). It is for reads only:
+    a payment, and every other call that creates, sends or changes something, is
+    sent once whatever you set.
+
+    ``timeout`` is in seconds and applies to every call. Left out, a read waits 30
+    seconds, and everything that is sent once waits 65.
+
     Usage::
 
         import asyncio
@@ -102,8 +116,8 @@ class AsyncMalipopay:
         *,
         environment: str = "production",
         base_url: Optional[str] = None,
-        timeout: float = DEFAULT_TIMEOUT,
-        retries: int = DEFAULT_RETRIES,
+        timeout: Optional[float] = None,
+        retries: Optional[int] = None,
         webhook_secret: Optional[str] = None,
     ) -> None:
         if not api_key:
