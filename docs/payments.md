@@ -43,10 +43,10 @@ payment = client.payments.collect({
 })
 
 print(payment["reference"])  # "MPP-abc123..."
-print(payment["status"])     # "PENDING" -- waiting for customer to confirm
+print(payment["status"])     # "PROCESSING": waiting for the customer to confirm
 ```
 
-After this call returns, the customer sees a USSD prompt on their phone. The payment transitions to `COMPLETED` or `FAILED` depending on their action.
+After this call returns, the customer sees a USSD prompt on their phone. The payment then becomes `SUCCESSFUL` or `FAILED`, depending on their action.
 
 ### Collection with a Custom Reference
 
@@ -92,17 +92,18 @@ def wait_for_payment(client, reference, max_attempts=10, delay=5):
     for _ in range(max_attempts):
         result = client.payments.verify(reference)
 
-        if result["status"] == "COMPLETED":
+        if result["status"] in ("SUCCESSFUL", "PAID"):
             print("Payment successful!")
             return result
 
-        if result["status"] in ("FAILED", "CANCELLED"):
+        if result["status"] in ("FAILED", "REJECTED", "CUSTOMER_REJECTED", "CANCELLED", "EXPIRED"):
             raise Exception(f"Payment {result['status']}: {reference}")
 
-        # Still pending -- wait and try again
+        # Still open: wait and look again
         time.sleep(delay)
 
-    raise Exception("Payment verification timed out")
+    # Not an answer: the customer can still pay. Keep checking, do not collect again.
+    raise Exception(f"Payment {reference} is still open")
 
 
 # Usage
@@ -160,7 +161,7 @@ payments = client.payments.list()
 
 ```python
 payments = client.payments.list({
-    "status": "COMPLETED",
+    "status": "SUCCESSFUL",
     "from": "2024-01-01",
     "to": "2024-01-31",
     "page": 1,
@@ -173,7 +174,7 @@ payments = client.payments.list({
 ```python
 results = client.payments.search({
     "query": "INV-2024",
-    "status": "COMPLETED",
+    "status": "SUCCESSFUL",
 })
 ```
 
@@ -241,13 +242,16 @@ async def shutdown():
 
 ## Payment Statuses
 
-| Status      | Meaning                                                    |
-| ----------- | ---------------------------------------------------------- |
-| `PENDING`   | Payment initiated, waiting for customer action or provider |
-| `COMPLETED` | Payment successful, funds settled                          |
-| `FAILED`    | Payment failed (timeout, insufficient funds, rejected)     |
-| `REVERSED`  | Payment was reversed after completion                      |
-| `CANCELLED` | Payment was cancelled before completion                    |
+| Status | Meaning |
+| ------ | ------- |
+| `SUCCESSFUL`, `PAID` | The money arrived |
+| `PARTIAL` | Part of the amount arrived, the rest can still be paid |
+| `PENDING`, `PROCESSING`, `PROCESSED`, `APPROVED` | Still open: the customer can still pay, or the payout is on its way |
+| `AWAITING_APPROVAL` | Waiting for someone in your business to approve it |
+| `SUSPENDED` | Paused by your business |
+| `FAILED`, `REJECTED`, `CUSTOMER_REJECTED`, `CANCELLED`, `EXPIRED` | Closed without payment |
+
+Treat a status you do not know as still open, and do not collect again because of it.
 
 ## Common Patterns
 
@@ -291,7 +295,8 @@ def pay_employees(payroll):
             })
             results.append({"name": employee["name"], "reference": payout["reference"], "status": "initiated"})
         except Exception as e:
-            results.append({"name": employee["name"], "error": str(e), "status": "failed"})
+            # A lost answer can still be a payout that went out: check it before paying again.
+            results.append({"name": employee["name"], "error": str(e), "status": "check first"})
     return results
 
 

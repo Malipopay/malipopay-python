@@ -69,7 +69,25 @@ class SearchParams(PaginationParams, total=False):
 
 PaymentMode = Literal["PAYOUT", "CHARGE", "REFUND"]
 Currency = Literal["TZS", "USD", "NGN"]
-PaymentStatus = Literal["PENDING", "COMPLETED", "FAILED", "REVERSED", "CANCELLED"]
+# Paid: SUCCESSFUL or PAID. PARTIAL: part of the amount has arrived.
+# Not paid and closed: FAILED, REJECTED, CUSTOMER_REJECTED, CANCELLED, EXPIRED.
+# The others are still open, and can still be paid.
+PaymentStatus = Literal[
+    "PENDING",
+    "PROCESSING",
+    "PROCESSED",
+    "AWAITING_APPROVAL",
+    "APPROVED",
+    "SUCCESSFUL",
+    "PAID",
+    "PARTIAL",
+    "FAILED",
+    "REJECTED",
+    "CUSTOMER_REJECTED",
+    "CANCELLED",
+    "EXPIRED",
+    "SUSPENDED",
+]
 PaymentMethodType = Literal["MOBILE_MONEY", "BANK", "CARD", "USSD"]
 
 
