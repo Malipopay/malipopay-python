@@ -18,7 +18,7 @@ client = Malipopay(api_key, **options)
 | `environment`    | `str`   | `"production"` | Which Malipopay environment to connect to       |
 | `base_url`       | `str`   | *(auto)*       | Custom base URL (overrides environment)         |
 | `timeout`        | `float` | `30.0`         | Request timeout in seconds                      |
-| `retries`        | `int`   | `2`            | Number of automatic retries on 429/5xx errors   |
+| `retries`        | `int`   | *(see below)*  | Automatic repeats. Leave out: payments are sent once |
 | `webhook_secret` | `str`   | `None`         | Secret for webhook signature verification       |
 
 ## api_key (Required)
@@ -86,21 +86,29 @@ Maximum time in seconds to wait for a response from the API. If a request takes 
 client = Malipopay(os.environ["MALIPOPAY_API_KEY"], timeout=60.0)
 ```
 
-The default of 30 seconds works well for most connections. Increase it if you are on a slow or unreliable network.
+The default is 30 seconds. Most collections answer within a few seconds, but some take longer, so 60 to 90 seconds is a good choice for payments. A timeout does not cancel the payment: see [Error handling](./error-handling.md#when-a-payment-call-gets-no-clear-answer).
 
 ## retries
 
-Number of automatic retries when a request fails with a `429` (rate limit) or `5xx` (server error) status. The SDK uses exponential backoff between retries (1s, 2s, 4s, etc., capped at 10s).
+Leave this out unless you have a reason to set it.
+
+| `retries` | Reads (`list`, `get`, `search`, `verify`) | Payments, payouts, links, `payments.retry`, invoices, SMS and every other change |
+| --------- | ----------------------------------------- | -------------------------------------------------------------------------------- |
+| left out  | repeated up to 2 times                    | sent once                                                                        |
+| `0`       | sent once                                 | sent once                                                                        |
+| `n`       | repeated up to `n` times                  | repeated up to `n` times                                                         |
+
+A repeat happens after a `429`, a `5xx` or a timeout, and waits 1s, 2s, 4s and so on, up to 10s. Other errors (`401`, `403`, `404`, `422`) are never repeated.
+
+**Do not set `retries` on a client that takes or sends money.** When an answer is lost, the payment may already exist. Each repeat can make another payment and put another prompt on your customer's phone. Your `reference` does not prevent this. What to do instead is in [Error handling](./error-handling.md#when-a-payment-call-gets-no-clear-answer).
+
+If you want more repeats for reads, use a second client for them:
 
 ```python
-# Disable automatic retries
-client = Malipopay(os.environ["MALIPOPAY_API_KEY"], retries=0)
-
-# More retries for critical payment flows
-client = Malipopay(os.environ["MALIPOPAY_API_KEY"], retries=4)
+reader = Malipopay(os.environ["MALIPOPAY_API_KEY"], retries=4)
 ```
 
-Retries only apply to `429` and `5xx` errors. Client errors (`401`, `403`, `404`, `422`) are never retried because the same request would produce the same error.
+Before version 1.2.0 the default of 2 applied to payments too. On an older version, set `retries=0` on the client you use for payments.
 
 ## webhook_secret
 
@@ -216,8 +224,7 @@ from malipopay import Malipopay
 client = Malipopay(
     os.environ["MALIPOPAY_API_KEY"],
     environment="production" if os.environ.get("APP_ENV") == "production" else "uat",
-    timeout=45.0,
-    retries=3,
+    timeout=90.0,
     webhook_secret=os.environ.get("MALIPOPAY_WEBHOOK_SECRET"),
 )
 ```

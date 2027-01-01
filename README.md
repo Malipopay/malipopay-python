@@ -50,10 +50,11 @@ client = Malipopay(
     "your-api-key",
     environment="uat",           # "production" (default) or "uat"
     timeout=30.0,                # Request timeout in seconds (default: 30)
-    retries=2,                   # Auto-retry on 5xx/429 (default: 2)
     webhook_secret="whsec_...",  # For webhook signature verification
 )
 ```
+
+Leave `retries` out. Reads (lists, searches, status checks) are then repeated twice by themselves after a 429, a 5xx or a timeout, and a payment is always sent once. If you set `retries`, it applies to payments too. See [Configuration](docs/configuration.md#retries).
 
 ## Usage
 
@@ -236,6 +237,8 @@ except AuthenticationError:
 except ValidationError as e:
     print(f"Validation failed: {e.message}")
 ```
+
+After a `ConnectionError` or a 5xx on a payment call, the payment may exist. Check its status by reference before you send it again: see [Error handling](docs/error-handling.md#when-a-payment-call-gets-no-clear-answer).
 
 Error types: `AuthenticationError` (401), `PermissionError` (403), `NotFoundError` (404), `ValidationError` (422), `RateLimitError` (429), `ApiError` (5xx), `ConnectionError` (network).
 

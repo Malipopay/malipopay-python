@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import asyncio
 import time
-from typing import Any, Dict, Optional, Type, Union
-from urllib.parse import quote, urlencode, urljoin
+from typing import Any, Dict, Optional
+from urllib.parse import urlencode, urlsplit
 
 import httpx
 
@@ -26,7 +26,7 @@ BASE_URLS = {
 }
 
 DEFAULT_TIMEOUT = 30.0  # seconds
-DEFAULT_RETRIES = 2
+DEFAULT_RETRIES = 2  # for reads; see _retries_for
 
 
 def _build_url(base_url: str, path: str, params: Optional[Dict[str, Any]] = None) -> str:
@@ -61,6 +61,38 @@ def _is_retryable(status_code: int) -> bool:
     return status_code == 429 or status_code >= 500
 
 
+def _is_read(method: str, url: str) -> bool:
+    """Whether a request only reads, so that sending it again changes nothing.
+
+    The HTTP method is not enough: GET /payment/retry/<reference> sends the payer
+    a new prompt. PUT is no safer than POST here: PUT /payment makes a payment.
+    """
+    return method == "GET" and "/payment/retry/" not in urlsplit(url).path
+
+
+def _retries_for(method: str, url: str, asked: Optional[int]) -> int:
+    """How often to repeat: what the merchant asked for, else reads only.
+
+    A 429 follows the same rule. Nothing is created when the rate limit answers,
+    but it asks for a 60 second wait, so repeating after 1 and 2 seconds only adds
+    refused requests. On payments.retry it means a prompt is already out.
+    """
+    if asked is not None:
+        return asked
+    return DEFAULT_RETRIES if _is_read(method, url) else 0
+
+
+def _unanswered(message: str, method: str, url: str) -> ConnectionError:
+    """The error for a request that got no answer and may have been carried out."""
+    if _is_read(method, url):
+        return ConnectionError(message)
+    if "/payment" in urlsplit(url).path:
+        advice = "The payment may exist: check its status by reference before trying again."
+    else:
+        advice = "The request may have been carried out: check before trying again."
+    return ConnectionError(f"{message.rstrip('.')}. {advice}")
+
+
 def _extract_data(json_body: Any) -> Any:
     if isinstance(json_body, dict) and "data" in json_body:
         return json_body["data"]
@@ -75,7 +107,7 @@ class HttpClient:
         base_url: str,
         api_key: str,
         timeout: float = DEFAULT_TIMEOUT,
-        retries: int = DEFAULT_RETRIES,
+        retries: Optional[int] = None,
     ) -> None:
         self._base_url = base_url
         self._api_key = api_key
@@ -124,13 +156,13 @@ class HttpClient:
                 headers=self._headers(),
             )
         except httpx.TimeoutException:
-            if attempt < self._retries:
+            if attempt < _retries_for(method, url, self._retries):
                 delay = min(1.0 * (2 ** attempt), 10.0)
                 time.sleep(delay)
                 return self._request(method, url, json_body, attempt + 1)
-            raise ConnectionError(f"Request timed out after {self._timeout}s")
+            raise _unanswered(f"Request timed out after {self._timeout}s", method, url)
         except httpx.HTTPError as exc:
-            raise ConnectionError(str(exc))
+            raise _unanswered(str(exc), method, url)
 
         if response.status_code >= 400:
             body: Dict[str, Any] = {}
@@ -141,7 +173,7 @@ class HttpClient:
 
             error = _map_error(response.status_code, body, response.headers)
 
-            if attempt < self._retries and _is_retryable(response.status_code):
+            if attempt < _retries_for(method, url, self._retries) and _is_retryable(response.status_code):
                 delay = min(1.0 * (2 ** attempt), 10.0)
                 time.sleep(delay)
                 return self._request(method, url, json_body, attempt + 1)
@@ -163,7 +195,7 @@ class AsyncHttpClient:
         base_url: str,
         api_key: str,
         timeout: float = DEFAULT_TIMEOUT,
-        retries: int = DEFAULT_RETRIES,
+        retries: Optional[int] = None,
     ) -> None:
         self._base_url = base_url
         self._api_key = api_key
@@ -212,13 +244,13 @@ class AsyncHttpClient:
                 headers=self._headers(),
             )
         except httpx.TimeoutException:
-            if attempt < self._retries:
+            if attempt < _retries_for(method, url, self._retries):
                 delay = min(1.0 * (2 ** attempt), 10.0)
                 await asyncio.sleep(delay)
                 return await self._request(method, url, json_body, attempt + 1)
-            raise ConnectionError(f"Request timed out after {self._timeout}s")
+            raise _unanswered(f"Request timed out after {self._timeout}s", method, url)
         except httpx.HTTPError as exc:
-            raise ConnectionError(str(exc))
+            raise _unanswered(str(exc), method, url)
 
         if response.status_code >= 400:
             body: Dict[str, Any] = {}
@@ -229,7 +261,7 @@ class AsyncHttpClient:
 
             error = _map_error(response.status_code, body, response.headers)
 
-            if attempt < self._retries and _is_retryable(response.status_code):
+            if attempt < _retries_for(method, url, self._retries) and _is_retryable(response.status_code):
                 delay = min(1.0 * (2 ** attempt), 10.0)
                 await asyncio.sleep(delay)
                 return await self._request(method, url, json_body, attempt + 1)

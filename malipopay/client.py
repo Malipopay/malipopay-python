@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Optional
 
-from .http_client import BASE_URLS, DEFAULT_RETRIES, DEFAULT_TIMEOUT, AsyncHttpClient, HttpClient
+from .http_client import BASE_URLS, DEFAULT_TIMEOUT, AsyncHttpClient, HttpClient
 from .resources.account import Account, AsyncAccount
 from .resources.customers import AsyncCustomers, Customers
 from .resources.invoices import AsyncInvoices, Invoices
@@ -18,6 +18,10 @@ from .webhooks import Webhooks
 
 class Malipopay:
     """Synchronous Malipopay API client.
+
+    Leave ``retries`` out and reads are repeated twice, while a payment and every
+    other change is sent once. Set it and it applies to every call, so a payment
+    whose first answer was lost can be made again.
 
     Usage::
 
@@ -38,7 +42,7 @@ class Malipopay:
         environment: str = "production",
         base_url: Optional[str] = None,
         timeout: float = DEFAULT_TIMEOUT,
-        retries: int = DEFAULT_RETRIES,
+        retries: Optional[int] = None,
         webhook_secret: Optional[str] = None,
     ) -> None:
         if not api_key:
@@ -79,6 +83,10 @@ class Malipopay:
 class AsyncMalipopay:
     """Asynchronous Malipopay API client.
 
+    Leave ``retries`` out and reads are repeated twice, while a payment and every
+    other change is sent once. Set it and it applies to every call, so a payment
+    whose first answer was lost can be made again.
+
     Usage::
 
         import asyncio
@@ -103,7 +111,7 @@ class AsyncMalipopay:
         environment: str = "production",
         base_url: Optional[str] = None,
         timeout: float = DEFAULT_TIMEOUT,
-        retries: int = DEFAULT_RETRIES,
+        retries: Optional[int] = None,
         webhook_secret: Optional[str] = None,
     ) -> None:
         if not api_key:

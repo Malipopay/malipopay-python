@@ -7,7 +7,7 @@ They are compatible with Python 3.8+ via ``typing_extensions``.
 from __future__ import annotations
 
 import sys
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Sequence
 
 if sys.version_info >= (3, 8):
     from typing import Literal, TypedDict

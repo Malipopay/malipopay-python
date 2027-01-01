@@ -140,11 +140,10 @@ print(link["link"])  # "https://pay.malipopay.co.tz/..."
 
 ## Retry Failed Collections
 
-If a collection fails (e.g., the customer did not respond in time), you can retry it:
+If a collection has failed (e.g., the customer did not respond in time), you can send the prompt again. Check its status first: a payment that is still pending can still be paid, and another prompt could make the customer pay twice.
 
 ```python
-retried = client.payments.retry("MPP-abc123")
-print(retried["status"])  # "PENDING" -- a new USSD push is sent
+client.payments.retry("MPP-abc123")  # sends a new USSD prompt
 ```
 
 > **Note:** Only failed collections can be retried. Completed or reversed payments cannot be retried.

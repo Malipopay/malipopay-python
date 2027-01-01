@@ -78,11 +78,11 @@ except RateLimitError as e:
     print(f"Rate limited. Retry after {e.retry_after or 'a few'} seconds.")
 
 except ApiError as e:
-    # 5xx -- Server-side issue
+    # 5xx -- Server-side issue. The payment may exist: check before sending again
     print(f"Server error ({e.status_code}): {e.message}")
 
 except ConnectionError as e:
-    # Network failure, DNS error, or timeout
+    # Network failure or timeout. The payment may exist: check before sending again
     print(f"Cannot reach Malipopay API: {e.message}")
 
 except MalipopayError as e:
@@ -90,70 +90,52 @@ except MalipopayError as e:
     print(f"Malipopay error: {e.message}")
 ```
 
-## Retry Strategies
+## When a Payment Call Gets No Clear Answer
 
-The SDK automatically retries on `429` and `5xx` errors (up to the configured `retries` count, default 2). If you need custom retry logic, here are patterns for each retryable error.
-
-### Retrying Rate Limit Errors
-
-`RateLimitError` includes a `retry_after` attribute (in seconds) from the `Retry-After` header:
+A `ConnectionError` (timeout or lost connection) or an `ApiError` (5xx) does not mean the payment failed. Malipopay may have created it and sent the prompt. Sending it again can make a second payment, so look first:
 
 ```python
-import time
+# Your own reference, saved before you call. It is how you find the payment again.
+reference = "ORDER-5678"
 
-
-def collect_with_retry(client, params, max_attempts=3):
-    for attempt in range(max_attempts):
-        try:
-            return client.payments.collect(params)
-        except RateLimitError as e:
-            if attempt < max_attempts - 1:
-                wait = e.retry_after or 5
-                print(f"Rate limited. Waiting {wait}s before retry...")
-                time.sleep(wait)
-            else:
-                raise
+try:
+    client.payments.collect({
+        "reference": reference,
+        "description": "Order #5678",
+        "amount": 45000,
+        "phoneNumber": "255712345678",
+    })
+except (ConnectionError, ApiError):
+    # No clear answer. Look before sending again.
+    found = client.payments.search({"customerReference": reference})
+    # A payment is there: follow its status. Do not collect again.
+    # Nothing is there: wait a minute, look once more, then send it again.
 ```
 
-### Retrying Server Errors
+`ConnectionError` here is the one you import from `malipopay`, not the Python built-in.
 
-For `ApiError` (5xx), use exponential backoff:
+Two things make this work:
+
+- **Send your own `reference` with every payment**, unique for each order, and save it before the call. Malipopay stores it as `customerReference`. It is a label for finding the payment; it does not stop a second one.
+- **Check the status before you act.** A payment that is still pending can be paid at any moment.
+
+For a payout, look at its status before you approve or send it again.
+
+## What the SDK Repeats by Itself
+
+Reads are repeated up to 2 times after a `429`, a `5xx` or a timeout. Calls that create, send or change something are sent once, unless you set [`retries`](./configuration.md#retries). The async client works the same way.
+
+### Rate Limits
+
+`RateLimitError` has a `retry_after` attribute in seconds, from the `Retry-After` header. The limit refuses a request before any payment is made, so after that wait you can send a collection again:
 
 ```python
-import time
-
-
-def collect_with_backoff(client, params, max_attempts=3):
-    for attempt in range(max_attempts):
-        try:
-            return client.payments.collect(params)
-        except ApiError as e:
-            if attempt < max_attempts - 1:
-                delay = min(1.0 * (2 ** attempt), 10.0)
-                print(f"Server error ({e.status_code}). Retrying in {delay}s...")
-                time.sleep(delay)
-            else:
-                raise
+except RateLimitError as e:
+    wait = e.retry_after or 60
+    # Put the order back in your queue and send it after `wait` seconds.
 ```
 
-### Async Retry
-
-```python
-import asyncio
-from malipopay import AsyncMalipopay, RateLimitError
-
-
-async def collect_with_retry(client, params, max_attempts=3):
-    for attempt in range(max_attempts):
-        try:
-            return await client.payments.collect(params)
-        except RateLimitError as e:
-            if attempt < max_attempts - 1:
-                wait = e.retry_after or 5
-                await asyncio.sleep(wait)
-            else:
-                raise
-```
+On `payments.retry`, a 429 means a prompt is already on its way. Wait for its result.
 
 ### Do NOT Retry These
 
@@ -197,8 +179,8 @@ def log_malipopay_error(error):
 | `ValidationError: amount must be greater than 0` | Amount is zero, negative, or not a number | Pass a positive integer in TZS (e.g., `15000`). |
 | `NotFoundError: Resource not found` | Wrong payment reference or customer ID | Verify the reference exists. Check for typos. |
 | `RateLimitError: Rate limit exceeded` | Too many API calls in a short window | Wait for `retry_after` seconds. Consider batching requests. |
-| `ApiError: Internal server error` | Transient server issue | Retry with backoff. If persistent, contact support. |
-| `ConnectionError: Request timed out` | Slow network or API unreachable | Check your network. Increase `timeout`. Retry. |
+| `ApiError: Internal server error` | Transient server issue | For a payment, check its status by reference first. If it persists, contact support. |
+| `ConnectionError: Request timed out` | Slow network or API unreachable | For a payment, check its status by reference first. Then check your network, or increase `timeout`. |
 
 ## Error Handling in Flask
 
@@ -232,11 +214,12 @@ def checkout():
 
     except MalipopayError as e:
         logger.error("Payment error: %s", e)
-        return jsonify({"error": "Payment service error. Please try again."}), 502
+        # Do not ask the customer to pay again yet: the payment may exist.
+        return jsonify({"error": "We are checking your payment. Please wait."}), 502
 ```
 
 ## Next Steps
 
 - [Webhooks](./webhooks.md) -- handle errors in webhook processing
-- [Configuration](./configuration.md) -- tune timeout and retry settings
+- [Configuration](./configuration.md) -- set the timeout, and what is repeated
 - [Payments](./payments.md) -- payment flows that may raise errors
