@@ -19,9 +19,9 @@ from .webhooks import Webhooks
 class Malipopay:
     """Synchronous Malipopay API client.
 
-    Leave ``retries`` out and reads are repeated twice, while a payment and every
-    other change is sent once. Set it and it applies to every call, so a payment
-    whose first answer was lost can be made again.
+    ``retries`` is how often a read is repeated (default 2). It is for reads only:
+    a payment, and every other call that creates, sends or changes something, is
+    sent once whatever you set.
 
     Usage::
 
@@ -83,9 +83,9 @@ class Malipopay:
 class AsyncMalipopay:
     """Asynchronous Malipopay API client.
 
-    Leave ``retries`` out and reads are repeated twice, while a payment and every
-    other change is sent once. Set it and it applies to every call, so a payment
-    whose first answer was lost can be made again.
+    ``retries`` is how often a read is repeated (default 2). It is for reads only:
+    a payment, and every other call that creates, sends or changes something, is
+    sent once whatever you set.
 
     Usage::
 

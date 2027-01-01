@@ -130,14 +130,21 @@ def test_looking_a_payment_up_is_still_repeated(stub: Stub, kind: str) -> None:
     assert len(stub.seen) == 3
 
 
+# Our own guides once advised retries=2, 3 and 4 for payments.
 @BOTH
-@pytest.mark.parametrize("retries", [0, 1, 2])
-def test_retries_set_by_the_merchant_apply_to_every_call(
-    stub: Stub, kind: str, retries: int
+@pytest.mark.parametrize("answer", [502, 429, "never", "hang-up"])
+@pytest.mark.parametrize("name", list(SENDS_ONCE))
+def test_the_retries_setting_does_not_make_it_repeat(
+    stub: Stub, kind: str, answer: Answer, name: str
 ) -> None:
-    call(stub, kind, lambda c: c.payments.collect(PARAMS), retries=retries)
-    assert len(stub.seen) == 1 + retries
-    stub.seen.clear()
+    stub.answer = answer
+    call(stub, kind, SENDS_ONCE[name], retries=3)
+    assert len(stub.seen) == 1
+
+
+@BOTH
+@pytest.mark.parametrize("retries", [0, 1, 3])
+def test_the_retries_setting_applies_to_reads(stub: Stub, kind: str, retries: int) -> None:
     call(stub, kind, lambda c: c.payments.list(), retries=retries)
     assert len(stub.seen) == 1 + retries
 

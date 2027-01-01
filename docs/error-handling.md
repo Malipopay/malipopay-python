@@ -108,7 +108,7 @@ try:
 except (ConnectionError, ApiError):
     # No clear answer. Look before sending again.
     found = client.payments.search({"customerReference": reference})
-    # A payment is there: follow its status. Do not collect again.
+    # A payment is there (found["docs"] is not empty): follow its status. Do not collect again.
     # Nothing is there: wait a minute, look once more, then send it again.
 ```
 
@@ -123,7 +123,7 @@ For a payout, look at its status before you approve or send it again.
 
 ## What the SDK Repeats by Itself
 
-Reads are repeated up to 2 times after a `429`, a `5xx` or a timeout. Calls that create, send or change something are sent once, unless you set [`retries`](./configuration.md#retries). The async client works the same way.
+Reads are repeated up to 2 times after a `429`, a `5xx` or a timeout. Calls that create, send or change something are always sent once. [`retries`](./configuration.md#retries) changes the number for reads only. The async client works the same way.
 
 ### Rate Limits
 

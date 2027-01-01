@@ -54,7 +54,7 @@ client = Malipopay(
 )
 ```
 
-Leave `retries` out. Reads (lists, searches, status checks) are then repeated twice by themselves after a 429, a 5xx or a timeout, and a payment is always sent once. If you set `retries`, it applies to payments too. See [Configuration](docs/configuration.md#retries).
+Reads (lists, searches, status checks) are repeated twice by themselves after a 429, a 5xx or a timeout, and a payment is always sent once, whatever you set. `retries` changes the number for reads only. See [Configuration](docs/configuration.md#retries).
 
 ## Usage
 
@@ -80,7 +80,7 @@ status = client.payments.verify("PAY-abc123")
 
 # Search payments
 results = client.payments.search({
-    "status": "COMPLETED",
+    "status": "SUCCESSFUL",
     "from": "2026-01-01",
     "to": "2026-03-31",
 })

@@ -71,15 +71,15 @@ def _is_read(method: str, url: str) -> bool:
 
 
 def _retries_for(method: str, url: str, asked: Optional[int]) -> int:
-    """How often to repeat: what the merchant asked for, else reads only.
+    """How often to repeat: reads only, whatever the merchant asked for.
 
     A 429 follows the same rule. Nothing is created when the rate limit answers,
     but it asks for a 60 second wait, so repeating after 1 and 2 seconds only adds
     refused requests. On payments.retry it means a prompt is already out.
     """
-    if asked is not None:
-        return asked
-    return DEFAULT_RETRIES if _is_read(method, url) else 0
+    if not _is_read(method, url):
+        return 0
+    return DEFAULT_RETRIES if asked is None else asked
 
 
 def _unanswered(message: str, method: str, url: str) -> ConnectionError:
